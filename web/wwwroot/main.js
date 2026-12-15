@@ -213,6 +213,7 @@ try {
     const a = performance.now();
     lastStep = a;
     try {
+      if (visible && page.sizeCanvas()) game.Resized();
       if (!game.Frame(visible)) { ended = true; say('The game has ended. Reload to play again.'); return false; }
     } catch (e) {
       ended = true;

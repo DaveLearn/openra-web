@@ -68,12 +68,18 @@ namespace OpenRA.Web
 		[JSImport("openUrl", "page")]
 		static partial void OpenUrl(string url);
 
-		readonly float windowScale;
+		// The interface needs at least this much room; a smaller window shows it scaled down
+		const float MinWidth = 1024, MinHeight = 600;
+
+		static WebWindow current;
+
+		float pixelRatio;
+		float windowScale;
 		float scaleModifier;
 		int2? lockedMouse;
 
 		public IGraphicsContext Context { get; }
-		public Size SurfaceSize { get; }
+		public Size SurfaceSize { get; private set; }
 		public Size NativeWindowSize => new((int)(SurfaceSize.Width / windowScale), (int)(SurfaceSize.Height / windowScale));
 		public Size EffectiveWindowSize => new((int)(SurfaceSize.Width / EffectiveWindowScale), (int)(SurfaceSize.Height / EffectiveWindowScale));
 		public float NativeWindowScale => windowScale;
@@ -90,10 +96,38 @@ namespace OpenRA.Web
 		public WebWindow(float scaleModifier)
 		{
 			this.scaleModifier = scaleModifier;
+			current = this;
+			ReadSize();
+			Context = new WebGraphicsContext(this);
+		}
+
+		void ReadSize()
+		{
 			var size = CanvasSize();
 			SurfaceSize = new Size((int)size[0], (int)size[1]);
-			windowScale = (float)size[2];
-			Context = new WebGraphicsContext(this);
+			pixelRatio = (float)size[2];
+			windowScale = FittingScale();
+		}
+
+		float FittingScale()
+		{
+			return Math.Min(pixelRatio, Math.Min(SurfaceSize.Width / MinWidth, SurfaceSize.Height / MinHeight) / scaleModifier);
+		}
+
+		/// <summary>Takes on the canvas's new size. Only to be called between frames.</summary>
+		public static void Resize()
+		{
+			var w = current;
+			if (w == null)
+				return;
+
+			var old = w.windowScale;
+			w.ReadSize();
+			OpenGL.glViewport(0, 0, w.SurfaceSize.Width, w.SurfaceSize.Height);
+			OpenGL.CheckGLError();
+
+			if (old != w.windowScale)
+				w.OnWindowScaleChanged(old, old * w.scaleModifier, w.windowScale, w.windowScale * w.scaleModifier);
 		}
 
 		public static void AddInput(int type, int a, int b, int c, int d)
@@ -230,8 +264,10 @@ namespace OpenRA.Web
 		public void SetScaleModifier(float scale)
 		{
 			var old = scaleModifier;
+			var oldWindowScale = windowScale;
 			scaleModifier = scale;
-			OnWindowScaleChanged(windowScale, windowScale * old, windowScale, windowScale * scaleModifier);
+			windowScale = FittingScale();
+			OnWindowScaleChanged(oldWindowScale, oldWindowScale * old, windowScale, windowScale * scaleModifier);
 		}
 
 		public void Dispose() { }

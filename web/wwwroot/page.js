@@ -95,10 +95,17 @@ const keycodes = new Map([
 	['Eject', 281 | ScancodeMask],
 	['Sleep', 282 | ScancodeMask]
 ]);
+// Gives the canvas a pixel for each of the window's. True if that changed anything, which also clears it.
+let ratio = 0;
 export function sizeCanvas() {
   const scale = window.devicePixelRatio || 1;
-  canvas.width = Math.max(1024, Math.round(innerWidth * scale));
-  canvas.height = Math.max(600, Math.round(innerHeight * scale));
+  // A minimised window can have no size at all
+  const width = Math.round(innerWidth * scale) || 1024, height = Math.round(innerHeight * scale) || 600;
+  if (canvas.width === width && canvas.height === height && ratio === scale) return false;
+  canvas.width = width;
+  canvas.height = height;
+  ratio = scale;
+  return true;
 }
 
 export const canvasSize = () => [canvas.width, canvas.height, window.devicePixelRatio || 1];

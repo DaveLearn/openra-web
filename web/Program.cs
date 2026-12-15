@@ -75,6 +75,10 @@ namespace OpenRA.Web
 		[JSExport]
 		internal static bool Frame(bool visible) { return Game.RunFrame(visible); }
 
+		/// <summary>The page has changed the canvas's size, which also cleared it: call Frame straight after.</summary>
+		[JSExport]
+		internal static void Resized() { Game.ResizeWindow(WebWindow.Resize); }
+
 		[JSExport]
 		internal static void Input(int type, int a, int b, int c, int d) { WebWindow.AddInput(type, a, b, c, d); }
 
