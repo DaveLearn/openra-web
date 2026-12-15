@@ -21,7 +21,7 @@ for name, data in sorted(files.items()):
 for f in sorted((built / '_framework').iterdir()):
     h.update(f.name.encode() + b'\0')    # these names hold a fingerprint already
 build = h.hexdigest()[:8]
-version = f"web-{(root / 'engine-version.txt').read_text().strip()}-{build}"
+version = f"web-{(root / 'engine-version.txt').read_text().strip().removeprefix('playtest-')}-{build}"
 
 # Keep .git, so the published branch carries on
 site.mkdir(parents=True, exist_ok=True)
@@ -57,14 +57,14 @@ for game in GAMES:
         z.writestr(zipfile.ZipInfo('VERSION', (2026, 1, 1, 0, 0, 0)), version + '\n')
 
 # A new build must never run with files a browser kept from the last one
-page = hashlib.sha256(b''.join((site / n).read_bytes() for n in ('main.js', 'net.js', 'page.js', 'audio.js')) + build.encode()).hexdigest()[:8]
+page = hashlib.sha256(b''.join((site / n).read_bytes() for n in ('main.js', 'net.js', 'page.js', 'audio.js', 'disc.js')) + build.encode()).hexdigest()[:8]
 def stamp(name, *targets):
     s = (site / name).read_text()
     for t in targets:
         s, n = re.subn(re.escape(t) + r"(['\"])", rf'{t}?v={page}\1', s)
         assert n, (name, t)
     (site / name).write_text(s)
-stamp('main.js', './audio.js', './page.js', './net.js', *(f'openra-{g}.zip' for g in GAMES))
+stamp('main.js', './audio.js', './page.js', './net.js', './disc.js', *(f'openra-{g}.zip' for g in GAMES))
 stamp('index.html', 'main.js')
 
 shutil.copytree(root / 'licenses', site / 'licenses')

@@ -14,6 +14,13 @@ The original games' files aren't included. The first time, the page asks for the
 that OpenRA itself installs for that game. Guests get it from the host, directly over
 WebRTC, and the page checks it against OpenRA's checksum.
 
+## Music
+
+It is only on the original CDs. **Manage Content** in the main menu takes the disc
+image (Tiberian Dawn or Red Alert) and reads just `scores.mix` from it. Guests get
+the music from the host in the background, slowly while a match is running, and it
+plays from their next match. There is no source for Dune 2000's yet.
+
 ## Playing together
 
 **Multiplayer** in the main menu opens OpenRA's lobby and shows an invite link. Guests
@@ -55,6 +62,7 @@ hides the frame rate.
   make the page wait for the graphics process.
 - `web/wwwroot/main.js`: loading, invite link, settings. A Worker keeps the game going
   while the tab is hidden, so a host in the background doesn't hold everyone up.
+- `web/wwwroot/disc.js`: finds one file in a CD image without reading the rest.
 - `pack.py`: puts the site together, and gives each build its own version.
 
 Every player's computer runs the whole battle and must get exactly the same result;

@@ -9,7 +9,7 @@
   #canvas { display: block; width: 100vw; height: 100vh; outline: none; touch-action: none }
   [hidden] { display: none !important }
   .full { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; gap: 1em }
-  #install, #welcome { background: radial-gradient(#5c1a1a, #1c0808 75%); z-index: 1 }
+  #install, #welcome, #music { background: radial-gradient(#5c1a1a, #1c0808 75%); z-index: 1 }
   .card { box-sizing: border-box; width: min(34em, 94vw); padding: 1.5em 2em; background: #3d1111; border: 3px solid #999; outline: 2px solid #000; line-height: 1.5; display: grid; justify-items: center; gap: 1em }
   .card img { width: 110px; height: 110px }
   .card h1 { margin: 0; font-size: 1.4em }
@@ -17,7 +17,7 @@
   #games button { display: grid; justify-items: center; gap: .6em; width: 9.5em; padding: 1em .5em; font-size: 1em; cursor: pointer }
   .card p { margin: 0 }
   .card ol { margin: 0; text-align: left; padding-left: 1.4em }
-  #install.over .card { border-color: #fd0 }
+  #install.over .card, #music.over .card { border-color: #fd0 }
   #status { pointer-events: none; white-space: pre-wrap }
   #wrong { color: #f88 }
   input, button { font: inherit; color: #eee; background: #311; border: 1px solid #844; padding: .4em .7em }
@@ -51,6 +51,17 @@
   </ol>
   <p id="wrong" hidden>That isn't <span class="zip"></span>, or it was damaged on the way. Please download it again.</p>
   <p><small>You only need to do this once. Friends who join your games get it from you.</small></p>
+</div></div>
+<div id="music" class="full" hidden><div class="card">
+  <img class="logo" alt="">
+  <h1>Add the music</h1>
+  <ol>
+    <li>The music is only on the original CD, which is free too. Download <span id="discName"></span> (500 to 600 MB) from <a href="https://www.cncnz.com/features/freeware-classic-command-conquer-games/" target="_blank" rel="noopener">CNCNZ</a><span id="unpack"></span>.</li>
+    <li>Drop the disc here, or choose it: <input id="disc" type="file"></li>
+  </ol>
+  <p id="musicStatus" role="status"></p>
+  <p><small>You only need to do this once. Friends who join your games get the music from you.</small></p>
+  <button id="musicClose">Back to the game</button>
 </div></div>
 <form id="welcome" class="full" hidden><div class="card">
   <img class="logo" alt="">

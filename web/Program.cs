@@ -14,6 +14,7 @@ using System.Linq;
 using System.IO;
 using System.IO.Compression;
 using System.Runtime.InteropServices.JavaScript;
+using OpenRA.Mods.Cnc.FileSystem;
 using OpenRA.Network;
 using OpenRA.Support;
 using OpenRA.Traits;
@@ -57,11 +58,38 @@ namespace OpenRA.Web
 		[JSExport]
 		internal static int AddGameFiles(byte[] zip, string folder) { return Unpack(zip, SupportDir + "/Content/" + folder); }
 
+		/// <summary>The original game's music. Before Start, or at any time after it: then it plays from the next match.</summary>
 		[JSExport]
-		internal static void Start(string mod, string[] args)
+		internal static void AddMusic(byte[] mix, string folder)
+		{
+			var path = $"{SupportDir}/Content/{folder}/scores.mix";
+			var mounted = File.Exists(path);
+			Directory.CreateDirectory(Path.GetDirectoryName(path));
+			if (mounted)
+				return;
+
+			File.WriteAllBytes(path, mix);
+			(Game.ModData?.DefaultFileSystem as OpenRA.FileSystem.FileSystem)?.Mount("content|scores.mix");
+		}
+
+		/// <summary>Where a file is inside a mix, worked out from the mix's first part: offset and length, or nothing.</summary>
+		[JSExport]
+		[return: JSMarshalAs<JSType.Array<JSType.Number>>]
+		internal static double[] FindInMix(byte[] start, string filename)
+		{
+			return MixLoader.MixFile.TryFind(new MemoryStream(start), filename, out var offset, out var length) ? [offset, length] : [];
+		}
+
+		[JSImport("manageContent", "page")]
+		static partial void ManageContent();
+
+		[JSExport]
+		internal static void Start(string mod, bool canAddMusic, string[] args)
 		{
 			Directory.CreateDirectory(SupportDir);
 			Game.PlatformFactory = () => new WebPlatform();
+
+			Game.ManageWebContent = canAddMusic ? ManageContent : null;
 
 			// The host is always peer 0 to a guest
 			Game.LinkFactory = target => target.ToString().StartsWith(HostName) ? WebLink.Open(0) : null;
@@ -192,6 +220,10 @@ namespace OpenRA.Web
 			var w = Game.WebWorld;
 			return w == null ? "" : $"{w.Type} {w.WorldTick} {w.SyncHash():X8} {Game.OutOfSync} {w.Players.Where(p => p.Playable).Select(p => $"{p.PlayerName}:{p.WinState}:{p.IsBot}").JoinWith(",")}";
 		}
+
+		/// <summary>For testing: the track that is playing.</summary>
+		[JSExport]
+		internal static string Music() { return Game.Sound.MusicPlaying ? Game.Sound.CurrentMusic.Title : ""; }
 
 		[JSExport]
 		internal static string ReadLog(string name)

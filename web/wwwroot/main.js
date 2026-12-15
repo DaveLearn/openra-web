@@ -2,6 +2,7 @@ import { dotnet } from './_framework/dotnet.js';
 import * as audio from './audio.js';
 import * as page from './page.js';
 import * as net from './net.js';
+import * as disc from './disc.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -25,12 +26,14 @@ const GAMES = {
     zip: 'ra-quickinstall.zip', size: '13.5 MB', sha1: '44241f68e69db9511db82cf83c174737ccda300b',
     mirrors: ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/', 'republic.community/hosted/files/command-and-conquer/openra/'],
     about: 'The game has been free since 2008, and this is the file OpenRA itself installs.',
+    disc: 'the Red Alert Allied or Soviet disc', unpack: ' and unpack it: the one you need is the .iso inside',
   },
   cnc: {
     name: 'Tiberian Dawn', engine: 'openra-cnc.zip', folder: 'cnc',
     zip: 'cnc-packages.zip', size: '7.9 MB', sha1: '72f337464963fa37d3688eb03e80eefd33669a3d',
     mirrors: ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/', 'republic.community/hosted/files/command-and-conquer/openra/'],
     about: 'The game has been free since 2007, and this is the file OpenRA itself installs.',
+    disc: 'the Tiberian Dawn GDI or Nod disc',
   },
   d2k: {
     name: 'Dune 2000', engine: 'openra-d2k.zip', folder: 'd2k',
@@ -60,17 +63,18 @@ async function chooseGame() {
 // ---- The original game's files ----
 
 let gameId, chosen, zip;
+const openStore = () => caches.open(gameId === 'ra' ? 'red-alert' : `openra-${gameId}`);
 const isRightZip = async bytes => [...new Uint8Array(await crypto.subtle.digest('SHA-1', bytes))].map(b => b.toString(16).padStart(2, '0')).join('') === chosen.sha1;
 
 async function gameFiles(fromHost) {
-  const store = await caches.open(gameId === 'ra' ? 'red-alert' : `openra-${gameId}`);
+  const store = await openStore();
   const saved = await store.match('/' + chosen.zip);
   if (saved) return zip = new Uint8Array(await saved.arrayBuffer());
   let bytes;
   if (params.has('dev')) bytes = await fetchBytes('dev/' + chosen.zip);   // this computer only: never published
   else if (fromHost) {
-    const { zip: ask } = await fromHost;
-    bytes = await ask(p => say(`Getting ${chosen.name}'s files from the host… ${Math.round(p * 100)}%`));
+    const { file: ask } = await fromHost;
+    bytes = await ask('zip', p => say(`Getting ${chosen.name}'s files from the host… ${Math.round(p * 100)}%`));
     if (!await isRightZip(bytes)) throw new Error("The files from the host were damaged. Reload to try again.");
   } else {
     say('');
@@ -94,6 +98,51 @@ async function gameFiles(fromHost) {
   if (!params.has('dev')) await store.put('/' + chosen.zip, new Response(bytes));
   return zip = bytes;
 }
+
+// ---- Music: on the original discs only, so optional ----
+
+let hasMusic = false, gettingMusic = false, hostHasMusic = false;
+
+async function savedMusic() {
+  const saved = await (await openStore()).match('/scores.mix');
+  return saved ? new Uint8Array(await saved.arrayBuffer()) : null;
+}
+async function addMusic(bytes) {
+  game.AddMusic(bytes, chosen.folder);
+  hasMusic = true;
+  await (await openStore()).put('/scores.mix', new Response(bytes)).catch(e => console.log('The music was not kept:', e.message));
+  net.tellState();
+}
+
+// Guest: get it from the host while playing
+async function musicFromHost() {
+  if (!hostHasMusic || hasMusic || gettingMusic || !game || !chosen.disc) return;
+  gettingMusic = true;
+  try { await addMusic(await (await fromHost).file('music')); console.log('Got the music from the host'); } catch (e) { console.log('No music from the host:', e.message); }
+  gettingMusic = false;
+}
+
+// Anyone: from a disc image, through Manage Content in the main menu
+function askForMusic() {
+  $('discName').textContent = chosen.disc;
+  $('unpack').textContent = chosen.unpack ?? '';
+  $('musicStatus').textContent = hasMusic ? 'The music is installed.' : '';
+  $('music').hidden = false;
+}
+async function readDisc(file) {
+  if (!file) return;
+  $('musicStatus').textContent = 'Looking for the music…';
+  try {
+    if (!hasMusic) await addMusic(await disc.music(file, game.FindInMix));
+    $('musicStatus').textContent = 'The music is installed. It plays from the next match.';
+  } catch (e) { $('musicStatus').textContent = e.message; }
+  $('disc').value = '';
+}
+$('disc').onchange = () => readDisc($('disc').files[0]);
+$('music').ondragover = e => { e.preventDefault(); $('music').classList.add('over'); };
+$('music').ondragleave = () => $('music').classList.remove('over');
+$('music').ondrop = e => { e.preventDefault(); $('music').classList.remove('over'); readDisc(e.dataTransfer.files[0]); };
+$('musicClose').onclick = () => { $('music').hidden = true; canvas.focus(); };
 
 // ---- Settings, kept between visits ----
 
@@ -168,13 +217,15 @@ function notice(text, label, action) {
 
 net.setup({
   log: text => console.log('[net]', text),
-  zip: () => zip,
-  state: now => { hostState = now; hostChanged(); },
+  file: name => name === 'zip' ? zip : savedMusic(),
+  hasMusic: () => hasMusic,
+  state: (now, music) => { hostState = now; hostChanged(); hostHasMusic = !!music; musicFromHost(); },
   lost: () => { hostState = 0; notice('Lost the connection to the host.'); },
 });
 
 // ---- Start, then run ----
 
+let fromHost;
 const speed = window.speed = { frames: 0, work: 0, worst: 0, time: {} };
 try {
   const t0 = performance.now();
@@ -192,7 +243,7 @@ try {
   say('Loading…');
 
   const engineFiles = fetchBytes(chosen.engine);
-  const host = joining ? net.connect(joining, params.get('h'), options) : null;
+  const host = fromHost = joining ? net.connect(joining, params.get('h'), options) : null;
   if (joining && !savedSettings) await askName();
   say(joining ? 'Connecting to the host…' : 'Loading…');
   const content = await gameFiles(host);
@@ -210,6 +261,9 @@ try {
   let t = performance.now();
   exports.AddEngineFiles(await engineFiles);
   exports.AddGameFiles(content, chosen.folder);
+  const music = chosen.disc && await savedMusic();
+  if (music) { exports.AddMusic(music, chosen.folder); hasMusic = true; }
+  page.onManageContent(askForMusic);
   if (savedSettings) exports.WriteSettings(savedSettings);
   mark('unpack', t);
 
@@ -217,7 +271,7 @@ try {
   page.sizeCanvas();
   await breathe();
   t = performance.now();
-  exports.Start(gameId, params.getAll('arg'));
+  exports.Start(gameId, !!chosen.disc, params.getAll('arg'));
   mark('start', t);
   game = window.game = exports;
   net.setGame(game);
@@ -228,7 +282,7 @@ try {
   if (joining) {
     // The game is fine without the host, so only say so
     notice('Connecting to the host…');
-    host.then(() => hostChanged());
+    host.then(() => { hostChanged(); musicFromHost(); });
   }
 
   // Frames a second, and milliseconds in each part of the game. F8 shows or hides it.

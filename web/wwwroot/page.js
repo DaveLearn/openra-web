@@ -144,6 +144,9 @@ export function setClipboard(text) {
   clipboard = text;
   navigator.clipboard?.writeText(text).catch(() => {});
 }
+let manage = () => {};
+export const onManageContent = f => { manage = f; };
+export const manageContent = () => manage();
 export const openUrl = url => { window.open(url, '_blank', 'noopener'); };
 
 export function startInput(send) {
