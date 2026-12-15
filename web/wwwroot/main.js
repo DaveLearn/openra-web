@@ -34,10 +34,18 @@ async function gameFiles(fromHost) {
     if (!await isRightZip(bytes)) throw new Error("The files from the host were damaged. Reload to try again.");
   } else {
     say('');
+    // OpenRA's mirrors are run by volunteers: share the load
+    const mirrors = ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/', 'republic.community/hosted/files/command-and-conquer/openra/'];
+    $('mirror').href = `https://${mirrors[Math.floor(Math.random() * mirrors.length)]}ra-quickinstall.zip`;
     $('install').hidden = false;
     for (;;) {
-      await new Promise(r => $('file').addEventListener('change', r, { once: true }));
-      bytes = new Uint8Array(await $('file').files[0].arrayBuffer());
+      const file = await new Promise(r => {
+        $('file').onchange = () => r($('file').files[0]);
+        $('install').ondragover = e => { e.preventDefault(); $('install').classList.add('over'); };
+        $('install').ondragleave = () => $('install').classList.remove('over');
+        $('install').ondrop = e => { e.preventDefault(); $('install').classList.remove('over'); if (e.dataTransfer.files[0]) r(e.dataTransfer.files[0]); };
+      });
+      bytes = new Uint8Array(await file.arrayBuffer());
       $('file').value = '';
       if (await isRightZip(bytes)) break;
       $('wrong').hidden = false;
@@ -166,6 +174,7 @@ try {
   page.startInput((...e) => game.Input(...e));
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => audio.unlock(), { capture: true });
   say('');
+  $('about').hidden = true;
   if (joining) {
     // The game is fine without the host, so only say so
     notice('Connecting to the host…');
@@ -174,7 +183,7 @@ try {
 
   // Frames a second, and milliseconds in each part of the game. F8 shows or hides it.
   const meter = $('meter');
-  meter.hidden = localStorage.getItem('openra-meter') === 'off';
+  meter.hidden = localStorage.getItem('openra-meter') !== 'on';
   addEventListener('keydown', e => {
     if (e.code !== 'F8') return;
     meter.hidden = !meter.hidden;

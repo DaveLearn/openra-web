@@ -18,7 +18,7 @@
     <WasmEnableSIMD>true</WasmEnableSIMD>
     <WasmAllowUndefinedSymbols>true</WasmAllowUndefinedSymbols>
     <EmccInitialHeapSize>268435456</EmccInitialHeapSize>
-    <WasmNativeStrip>false</WasmNativeStrip>
+    <!-- For profiling: -p:WasmNativeStrip=false keeps the function names -->
     <EmccExtraLDFlags>-lGL -lhtml5 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2</EmccExtraLDFlags>
 
     <!-- OpenRA finds its types by name from yaml files, which the trimmer can't see: keep them whole. -->

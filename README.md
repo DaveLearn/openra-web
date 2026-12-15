@@ -1,0 +1,67 @@
+# openra-web
+
+[OpenRA](https://www.openra.net) (Red Alert) in the browser: the real engine compiled
+to WebAssembly, with peer-to-peer multiplayer joined by an invite link.
+
+**Play:** <https://davelearn.github.io/openra-web/>
+
+An unofficial build, not affiliated with the OpenRA developers or Electronic Arts.
+
+Red Alert's files aren't included. The first time, the page asks for
+`ra-quickinstall.zip`, the freeware files OpenRA itself installs. Guests get them
+from the host, directly over WebRTC, and the page checks them against OpenRA's checksum.
+
+## Playing together
+
+**Multiplayer** in the main menu opens OpenRA's lobby and shows an invite link. Guests
+land in the lobby. Afterwards everyone stays connected: when the host opens another
+lobby, guests get a button to join it.
+
+Edge, Chrome and Firefox can play together. Everyone needs the same build, which is
+checked on joining.
+
+Not working yet: campaign missions (they need Lua) and changing the window size
+without reloading.
+
+## Build
+
+Everything runs through [pixi](https://pixi.sh).
+
+    git submodule update --init
+    pixi run dotnet workload install wasm-tools   # once
+    pixi run build          # about 5 minutes; build-dev is quick to build, slow to run
+    pixi run serve          # http://localhost:8120
+    pixi run publish-site   # builds, then pushes build/site to gh-pages
+
+With `ra-quickinstall.zip` in `build/content/`, <http://localhost:8120/?dev> uses it
+without asking. It is never published.
+
+Page options: `lan` (no STUN), `via=torrent` (find each other over BitTorrent trackers
+instead of Nostr relays), `arg=Section.Key=value` (any OpenRA setting). F8 shows or
+hides the frame rate.
+
+## How it fits together
+
+- `engine/`: OpenRA, with changes behind `Platform.IsWeb`. A browser page has one thread
+  and no sockets, so the page calls `Game.RunFrame` for each frame, and the server runs
+  inside it (`Server.Step`).
+- `IByteLink`: what OpenRA's network protocol travels over instead of TCP. The host's
+  own player uses `LocalLink`; everyone else comes through `web/WebLink.cs` and
+  `web/wwwroot/net.js`, over WebRTC.
+- `web/OpenGL.cs`, `web/webgl.c`: OpenRA's renderer is used as it is, linked straight to
+  WebGL 2. These replace its OpenGL bindings, and answer anything that would otherwise
+  make the page wait for the graphics process.
+- `web/wwwroot/main.js`: loading, invite link, settings. A Worker keeps the game going
+  while the tab is hidden, so a host in the background doesn't hold everyone up.
+- `pack.py`: puts the site together, and gives each build its own version.
+
+Every player's computer runs the whole battle and must get exactly the same result;
+OpenRA compares fingerprints as it goes. Edge against Firefox has been tested through a
+26-minute game with eight players.
+
+## Credits
+
+OpenRA is by [its developers and contributors](licenses/openra-authors.txt), GPL-3.0-or-later,
+and so is everything here. Sound, key table and font code are adapted from
+[Redline Wars](https://github.com/Randynamic/redlinewars). Other licences are listed in
+[licenses/README.txt](licenses/README.txt).

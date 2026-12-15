@@ -1,8 +1,10 @@
 #!/bin/bash
-# Puts the built page, the engine's data and (for local testing only) Red Alert's files in build/site.
+# Assembles build/site. For testing on this computer it also links Red Alert's
+# files in build/site/dev (open /?dev); publish_site.sh removes them.
 set -e
 cd "$(dirname "$0")"
-mkdir -p build/site
-rsync -a --delete --exclude dev build/publish/wwwroot/ build/site/
-python3 pack.py build/site/openra.zip
-mkdir -p build/site/dev && ln -sf ../../content/ra-quickinstall.zip build/site/dev/ra-quickinstall.zip
+python3 pack.py
+if [ -f build/content/ra-quickinstall.zip ]; then
+  mkdir -p build/site/dev
+  ln -sf ../../content/ra-quickinstall.zip build/site/dev/ra-quickinstall.zip
+fi

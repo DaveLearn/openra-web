@@ -14,8 +14,9 @@ DOTNET_CLI_HOME = "$PIXI_PROJECT_ROOT/build/dotnet-home"
 NUGET_PACKAGES = "$PIXI_PROJECT_ROOT/build/nuget"
 
 [tasks]
-build = "dotnet publish web/OpenRA.Web.csproj -c Release -o build/publish"
+build = "rm -rf build/publish && dotnet publish web/OpenRA.Web.csproj -c Release -o build/publish"
 stage = "bash stage.sh"
-serve = "python3 serve.py"
+serve = { cmd = "python3 serve.py", depends-on = ["stage"] }
+publish-site = { cmd = "bash publish_site.sh", depends-on = ["build"] }
 # Quicker to build, slower to run: for trying things out
-build-dev = "dotnet publish web/OpenRA.Web.csproj -c Release -o build/publish -p:RunAOTCompilation=false"
+build-dev = "rm -rf build/publish && dotnet publish web/OpenRA.Web.csproj -c Release -o build/publish -p:RunAOTCompilation=false"

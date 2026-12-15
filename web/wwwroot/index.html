@@ -2,17 +2,26 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>OpenRA</title>
+<title>OpenRA: Red Alert</title>
+<link rel="icon" href="logo.png">
 <style>
   html, body { margin: 0; height: 100%; background: #000; color: #ddd; font: 16px system-ui, sans-serif; overflow: hidden }
   #canvas { display: block; width: 100vw; height: 100vh; outline: none; touch-action: none }
   [hidden] { display: none !important }
   .full { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; gap: 1em }
+  #install, #welcome { background: radial-gradient(#5c1a1a, #1c0808 75%); z-index: 1 }
+  .card { box-sizing: border-box; width: min(34em, 94vw); padding: 1.5em 2em; background: #3d1111; border: 3px solid #999; outline: 2px solid #000; line-height: 1.5; display: grid; justify-items: center; gap: 1em }
+  .card img { width: 110px; height: 110px }
+  .card h1 { margin: 0; font-size: 1.4em }
+  .card p { margin: 0 }
+  .card ol { margin: 0; text-align: left; padding-left: 1.4em }
+  #install.over .card { border-color: #fd0 }
   #status { pointer-events: none; white-space: pre-wrap }
   #wrong { color: #f88 }
   input, button { font: inherit; color: #eee; background: #311; border: 1px solid #844; padding: .4em .7em }
   button { background: #722; cursor: pointer }
   a { color: #f99 }
+  #about { position: fixed; z-index: 2; right: 8px; bottom: 6px; font-size: 12px; color: #999 }
   .bar { position: fixed; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: .5em; align-items: center; justify-content: center; background: #200d; border: 1px solid #844; padding: .4em .7em; font-size: 14px }
   #invite { top: 0 }
   #notice { bottom: 8px }
@@ -23,16 +32,24 @@
 <canvas id="canvas" tabindex="0"></canvas>
 <pre id="meter" hidden></pre>
 <div id="status" class="full">Loading…</div>
-<div id="install" class="full" hidden>
-  <p>Red Alert has been free since 2008. Get <a href="https://openra.0x47.net/ra-quickinstall.zip">ra-quickinstall.zip</a> (13.5 MB), then choose it here. You only need to do this once.</p>
-  <input id="file" type="file" accept=".zip">
-  <p id="wrong" hidden>That isn't ra-quickinstall.zip, or it was damaged on the way.</p>
-</div>
-<form id="welcome" class="full" hidden>
+<div id="install" class="full" hidden><div class="card">
+  <img src="logo.png" alt="">
+  <h1>Install Red Alert</h1>
+  <ol>
+    <li>Download <a id="mirror" href="https://openra.0x47.net/ra-quickinstall.zip">ra-quickinstall.zip</a> (13.5 MB). The game has been free since 2008, and this is the file OpenRA itself installs.</li>
+    <li>Drop it here, or choose it: <input id="file" type="file" accept=".zip"></li>
+  </ol>
+  <p id="wrong" hidden>That isn't ra-quickinstall.zip, or it was damaged on the way. Please download it again.</p>
+  <p><small>You only need to do this once. Friends who join your games get it from you.</small></p>
+</div></div>
+<form id="welcome" class="full" hidden><div class="card">
+  <img src="logo.png" alt="">
+  <h1>You're invited to play Red Alert</h1>
   <label>Your name <input id="name" maxlength="16" autocomplete="off"></label>
   <button>Join the game</button>
-</form>
+</div></form>
 <div id="invite" class="bar" hidden>Invite link <input id="link" readonly><button id="copy">Copy</button><span id="local">This link only works on this computer, because the page is running on it.</span></div>
 <div id="notice" class="bar" hidden><span id="noticeText"></span><button id="noticeButton" hidden></button></div>
+<footer id="about"><a href="SOURCE.md">Source and licences</a>. Not affiliated with OpenRA or Electronic Arts.</footer>
 <script type="module" src="main.js"></script>
 </html>
