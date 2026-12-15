@@ -1,7 +1,8 @@
 import { dotnet } from './_framework/dotnet.js';
-import * as audio from './audio.js?v=7cf9bbed';
-import * as page from './page.js?v=7cf9bbed';
-import * as net from './net.js?v=7cf9bbed';
+import * as audio from './audio.js?v=0bb965b8';
+import * as page from './page.js?v=0bb965b8';
+import * as net from './net.js?v=0bb965b8';
+import * as disc from './disc.js?v=0bb965b8';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -16,27 +17,69 @@ const fetchBytes = async url => {
   return new Uint8Array(await r.arrayBuffer());
 };
 
-// ---- Red Alert's files ----
+// ---- Which game ----
 
-const ZIP_SHA1 = '44241f68e69db9511db82cf83c174737ccda300b';
-const isRightZip = async bytes => [...new Uint8Array(await crypto.subtle.digest('SHA-1', bytes))].map(b => b.toString(16).padStart(2, '0')).join('') === ZIP_SHA1;
-let zip;
+// `zip` is what OpenRA itself downloads for each game, `sha1` its checksum there, `folder` where OpenRA unpacks it.
+const GAMES = {
+  ra: {
+    name: 'Red Alert', engine: 'openra-ra.zip?v=0bb965b8', folder: 'ra/v2',
+    zip: 'ra-quickinstall.zip', size: '13.5 MB', sha1: '44241f68e69db9511db82cf83c174737ccda300b',
+    mirrors: ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/', 'republic.community/hosted/files/command-and-conquer/openra/'],
+    about: 'The game has been free since 2008, and this is the file OpenRA itself installs.',
+    disc: 'the Red Alert Allied or Soviet disc', unpack: ' and unpack it: the one you need is the .iso inside',
+  },
+  cnc: {
+    name: 'Tiberian Dawn', engine: 'openra-cnc.zip?v=0bb965b8', folder: 'cnc',
+    zip: 'cnc-packages.zip', size: '7.9 MB', sha1: '72f337464963fa37d3688eb03e80eefd33669a3d',
+    mirrors: ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/', 'republic.community/hosted/files/command-and-conquer/openra/'],
+    about: 'The game has been free since 2007, and this is the file OpenRA itself installs.',
+    disc: 'the Tiberian Dawn GDI or Nod disc',
+  },
+  d2k: {
+    name: 'Dune 2000', engine: 'openra-d2k.zip?v=0bb965b8', folder: 'd2k',
+    zip: 'd2k-quickinstall-v3.zip', size: '13.3 MB', sha1: '7bcaa55408a5e6995b43a0d02862c4e8574cf861',
+    mirrors: ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/d2k-v3/'],
+    about: 'This is the file OpenRA itself installs.',
+  },
+};
+
+// ?game= says which. Invites from before there was a choice are all for Red Alert.
+async function chooseGame() {
+  const asked = params.get('game');
+  if (Object.hasOwn(GAMES, asked)) return asked;
+  if (joining || params.has('dev')) return 'ra';
+  say('');
+  $('choose').hidden = false;
+  return new Promise(r => $('choose').addEventListener('click', e => {
+    const id = e.target.closest('[data-game]')?.dataset.game;
+    if (!id) return;
+    $('choose').hidden = true;
+    params.set('game', id);
+    history.replaceState(null, '', `?${params}`);
+    r(id);
+  }));
+}
+
+// ---- The original game's files ----
+
+let gameId, chosen, zip;
+const openStore = () => caches.open(gameId === 'ra' ? 'red-alert' : `openra-${gameId}`);
+const isRightZip = async bytes => [...new Uint8Array(await crypto.subtle.digest('SHA-1', bytes))].map(b => b.toString(16).padStart(2, '0')).join('') === chosen.sha1;
 
 async function gameFiles(fromHost) {
-  const store = await caches.open('red-alert');
-  const saved = await store.match('/ra-quickinstall.zip');
+  const store = await openStore();
+  const saved = await store.match('/' + chosen.zip);
   if (saved) return zip = new Uint8Array(await saved.arrayBuffer());
   let bytes;
-  if (params.has('dev')) bytes = await fetchBytes('dev/ra-quickinstall.zip');   // this computer only: never published
+  if (params.has('dev')) bytes = await fetchBytes('dev/' + chosen.zip);   // this computer only: never published
   else if (fromHost) {
-    const { zip: ask } = await fromHost;
-    bytes = await ask(p => say(`Getting Red Alert's files from the host… ${Math.round(p * 100)}%`));
+    const { file: ask } = await fromHost;
+    bytes = await ask('zip', p => say(`Getting ${chosen.name}'s files from the host… ${Math.round(p * 100)}%`));
     if (!await isRightZip(bytes)) throw new Error("The files from the host were damaged. Reload to try again.");
   } else {
     say('');
     // OpenRA's mirrors are run by volunteers: share the load
-    const mirrors = ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/', 'republic.community/hosted/files/command-and-conquer/openra/'];
-    $('mirror').href = `https://${mirrors[Math.floor(Math.random() * mirrors.length)]}ra-quickinstall.zip`;
+    $('mirror').href = `https://${chosen.mirrors[Math.floor(Math.random() * chosen.mirrors.length)]}${chosen.zip}`;
     $('install').hidden = false;
     for (;;) {
       const file = await new Promise(r => {
@@ -52,9 +95,54 @@ async function gameFiles(fromHost) {
     }
     $('install').hidden = true;
   }
-  if (!params.has('dev')) await store.put('/ra-quickinstall.zip', new Response(bytes));
+  if (!params.has('dev')) await store.put('/' + chosen.zip, new Response(bytes));
   return zip = bytes;
 }
+
+// ---- Music: on the original discs only, so optional ----
+
+let hasMusic = false, gettingMusic = false, hostHasMusic = false;
+
+async function savedMusic() {
+  const saved = await (await openStore()).match('/scores.mix');
+  return saved ? new Uint8Array(await saved.arrayBuffer()) : null;
+}
+async function addMusic(bytes) {
+  game.AddMusic(bytes, chosen.folder);
+  hasMusic = true;
+  await (await openStore()).put('/scores.mix', new Response(bytes)).catch(e => console.log('The music was not kept:', e.message));
+  net.tellState();
+}
+
+// Guest: get it from the host while playing
+async function musicFromHost() {
+  if (!hostHasMusic || hasMusic || gettingMusic || !game || !chosen.disc) return;
+  gettingMusic = true;
+  try { await addMusic(await (await fromHost).file('music')); console.log('Got the music from the host'); } catch (e) { console.log('No music from the host:', e.message); }
+  gettingMusic = false;
+}
+
+// Anyone: from a disc image, through Manage Content in the main menu
+function askForMusic() {
+  $('discName').textContent = chosen.disc;
+  $('unpack').textContent = chosen.unpack ?? '';
+  $('musicStatus').textContent = hasMusic ? 'The music is installed.' : '';
+  $('music').hidden = false;
+}
+async function readDisc(file) {
+  if (!file) return;
+  $('musicStatus').textContent = 'Looking for the music…';
+  try {
+    if (!hasMusic) await addMusic(await disc.music(file, game.FindInMix));
+    $('musicStatus').textContent = 'The music is installed. It plays from the next match.';
+  } catch (e) { $('musicStatus').textContent = e.message; }
+  $('disc').value = '';
+}
+$('disc').onchange = () => readDisc($('disc').files[0]);
+$('music').ondragover = e => { e.preventDefault(); $('music').classList.add('over'); };
+$('music').ondragleave = () => $('music').classList.remove('over');
+$('music').ondrop = e => { e.preventDefault(); $('music').classList.remove('over'); readDisc(e.dataTransfer.files[0]); };
+$('musicClose').onclick = () => { $('music').hidden = true; canvas.focus(); };
 
 // ---- Settings, kept between visits ----
 
@@ -81,6 +169,7 @@ let game, invite, opening, hostState = 0, joinedOnce = false;
 async function showInvite() {
   opening ??= net.host(options).then(i => {
     const url = new URL(location.pathname, location.href);
+    url.searchParams.set('game', gameId);
     for (const [k, v] of Object.entries(i)) url.searchParams.set(k, v);
     if (options.via) url.searchParams.set('via', options.via);
     if (options.lan) url.searchParams.set('lan', '1');
@@ -128,21 +217,33 @@ function notice(text, label, action) {
 
 net.setup({
   log: text => console.log('[net]', text),
-  zip: () => zip,
-  state: now => { hostState = now; hostChanged(); },
+  file: name => name === 'zip' ? zip : savedMusic(),
+  hasMusic: () => hasMusic,
+  state: (now, music) => { hostState = now; hostChanged(); hostHasMusic = !!music; musicFromHost(); },
   lost: () => { hostState = 0; notice('Lost the connection to the host.'); },
 });
 
 // ---- Start, then run ----
 
+let fromHost;
 const speed = window.speed = { frames: 0, work: 0, worst: 0, time: {} };
 try {
   const t0 = performance.now();
   const mark = (name, from) => { speed.time[name] = Math.round(performance.now() - from); };
+  const runtimeReady = dotnet.create();
+  runtimeReady.catch(() => {});    // reported when it is waited for
+  gameId = await chooseGame();
+  chosen = GAMES[gameId];
+  document.title = `OpenRA: ${chosen.name}`;
+  for (const e of document.querySelectorAll('.game')) e.textContent = chosen.name;
+  for (const e of document.querySelectorAll('.zip')) e.textContent = chosen.zip;
+  for (const e of document.querySelectorAll('.logo')) e.src = `logo-${gameId}.png`;
+  $('size').textContent = chosen.size;
+  $('aboutFiles').textContent = chosen.about;
   say('Loading…');
 
-  const runtimeReady = dotnet.create(), engineFiles = fetchBytes('openra.zip?v=7cf9bbed');
-  const host = joining ? net.connect(joining, params.get('h'), options) : null;
+  const engineFiles = fetchBytes(chosen.engine);
+  const host = fromHost = joining ? net.connect(joining, params.get('h'), options) : null;
   if (joining && !savedSettings) await askName();
   say(joining ? 'Connecting to the host…' : 'Loading…');
   const content = await gameFiles(host);
@@ -159,15 +260,18 @@ try {
   await breathe();
   let t = performance.now();
   exports.AddEngineFiles(await engineFiles);
-  exports.AddGameFiles(content);
+  exports.AddGameFiles(content, chosen.folder);
+  const music = chosen.disc && await savedMusic();
+  if (music) { exports.AddMusic(music, chosen.folder); hasMusic = true; }
+  page.onManageContent(askForMusic);
   if (savedSettings) exports.WriteSettings(savedSettings);
   mark('unpack', t);
 
-  say('Starting Red Alert…');
+  say(`Starting ${chosen.name}…`);
   page.sizeCanvas();
   await breathe();
   t = performance.now();
-  exports.Start(params.getAll('arg'));
+  exports.Start(gameId, !!chosen.disc, params.getAll('arg'));
   mark('start', t);
   game = window.game = exports;
   net.setGame(game);
@@ -178,7 +282,7 @@ try {
   if (joining) {
     // The game is fine without the host, so only say so
     notice('Connecting to the host…');
-    host.then(() => hostChanged());
+    host.then(() => { hostChanged(); musicFromHost(); });
   }
 
   // Frames a second, and milliseconds in each part of the game. F8 shows or hides it.
@@ -213,6 +317,7 @@ try {
     const a = performance.now();
     lastStep = a;
     try {
+      if (visible && page.sizeCanvas()) game.Resized();
       if (!game.Frame(visible)) { ended = true; say('The game has ended. Reload to play again.'); return false; }
     } catch (e) {
       ended = true;

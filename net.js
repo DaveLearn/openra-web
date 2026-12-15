@@ -9,8 +9,10 @@
 //   host:  {t:'ok', n}         the stream for session n starts here
 //          {t:'no', n, state}  there is no lobby open (state as below)
 //   both:  {t:'end', n}        session n is over
-//   host:  {t:'state', state}  0 no game, 1 lobby open, 2 match running
-//   guest: {t:'zip'}           send me Red Alert's files (answered on the files channel)
+//   host:  {t:'state', state, music}  0 no game, 1 lobby open, 2 match running; whether it has music to share
+//
+// On the files channel a guest asks for 'zip' (the original game's files) or
+// 'music', one at a time, and gets {size} and then the bytes.
 //
 // Sessions let players stay connected from one match to the next: anything
 // still on its way from the last one is dropped.
@@ -22,11 +24,12 @@ const APP = 'DaveLearn/openra-web';
 const STREAM = 1000, FILES = 1001;     // negotiated channel numbers
 const CHUNK = 64 * 1024;               // what every browser accepts in one message
 const QUEUED = 2 * 1024 * 1024;
+const MATCH_SPEED = 400 * 1024;        // bytes a second, for all guests together, while a match is running
 
 let game;                              // the engine's exports, once it has started
 const peers = new Map();               // number -> {id, stream, n, ready}; a guest knows only the host, 0
 let nextPeer = 1;
-let on = { log: () => {}, state: () => {}, lost: () => {}, guests: () => {}, zip: () => null };
+let on = { log: () => {}, state: () => {}, lost: () => {}, guests: () => {}, file: () => null, hasMusic: () => false };
 
 export const setup = handlers => { on = { ...on, ...handlers }; };
 export const channelStates = () => [...peers.values()].map(p => `${p.id}: stream ${p.stream.readyState}, files ${p.files.readyState} ${p.files.bufferedAmount}`).join('; ');
@@ -94,16 +97,23 @@ export function endSession(id) {
   say(peer, { t: 'end', n: peer.n });
 }
 
-async function sendZip(channel) {
-  const zip = await on.zip();
+let sending = 0;
+async function sendFile(channel, name) {
+  const zip = await on.file(name);
   await opened(channel);
   channel.send(JSON.stringify({ size: zip ? zip.length : 0 }));
   if (!zip) return;
+  sending++;
+  try { await sendAll(channel, zip); } finally { sending--; }
+}
+async function sendAll(channel, zip) {
   channel.bufferedAmountLowThreshold = QUEUED / 2;
   for (let at = 0; at < zip.length && channel.readyState === 'open'; at += CHUNK) {
     if (channel.bufferedAmount > QUEUED) await new Promise(ok => {
       for (const e of ['bufferedamountlow', 'close']) channel.addEventListener(e, ok, { once: true });
     });
+    // Everyone's orders go the same way: don't make a match wait behind a file
+    if (state === 2) await new Promise(ok => setTimeout(ok, 1000 * CHUNK * sending / MATCH_SPEED));
     if (channel.readyState === 'open') channel.send(zip.subarray(at, at + CHUNK));
   }
 }
@@ -111,7 +121,11 @@ async function sendZip(channel) {
 let state = 0;
 export function setState(now) {
   state = now;
-  for (const peer of peers.values()) say(peer, { t: 'state', state });
+  tellState();
+}
+const stateNow = () => ({ t: 'state', state, music: on.hasMusic() });
+export function tellState() {
+  for (const peer of peers.values()) say(peer, stateNow());
 }
 
 // Host: opens the room guests come to. Resolves to the invite's parameters.
@@ -139,7 +153,7 @@ export async function host(options) {
     c.stream.addEventListener('message', ({ data }) => {
       if (typeof data !== 'string') { if (peer.ready) game.PeerData(id, new Uint8Array(data)); return; }
       const m = JSON.parse(data);
-      if (m.t === 'hi') say(peer, { t: 'state', state });
+      if (m.t === 'hi') say(peer, stateNow());
       else if (m.t === 'open') {
         peer.n = m.n;
         // The engine starts sending at once, so say so first
@@ -149,9 +163,9 @@ export async function host(options) {
         if (!game.PeerJoined(id)) endSession(id);
       } else if (m.t === 'end' && m.n === peer.n) { peer.ready = false; game.PeerLeft(id); }
     });
-    c.files.addEventListener('message', ({ data }) => { if (data === 'zip') sendZip(c.files).catch(e => on.log(e)); });
+    c.files.addEventListener('message', ({ data }) => { if (data === 'zip' || data === 'music') sendFile(c.files, data).catch(e => on.log(e)); });
     c.stream.addEventListener('close', () => left(peerId));
-    opened(c.stream).then(() => { say(peer, { t: 'state', state }); on.log(`player ${id} connected`); on.guests(); });
+    opened(c.stream).then(() => { say(peer, stateNow()); on.log(`player ${id} connected`); on.guests(); });
   });
   room.onPeerLeave(({ peerId }) => left(peerId));
   return { join: code, h: self.peerId };
@@ -170,7 +184,7 @@ export async function connect(code, hostId, options) {
       c.stream.addEventListener('message', ({ data }) => {
         if (typeof data !== 'string') { if (peer.ready) game.PeerData(0, new Uint8Array(data)); return; }
         const m = JSON.parse(data);
-        if (m.t === 'state') on.state(state = m.state);
+        if (m.t === 'state') on.state(state = m.state, m.music);
         else if (m.n !== peer.n) return;
         else if (m.t === 'ok') peer.ready = true;
         else if (m.t === 'no' || m.t === 'end') { peer.ready = false; game.PeerLeft(0); if (m.t === 'no') on.state(state = m.state); }
@@ -183,18 +197,20 @@ export async function connect(code, hostId, options) {
       const hello = setInterval(() => say(peer, { t: 'hi' }), 200);
       answered.then(() => clearInterval(hello));
       Promise.all([answered, opened(c.files)]).then(() => resolve({
-        // Red Alert's files, from the host
-        zip: progress => new Promise((ok, fail) => {
+        // Files from the host: one at a time
+        file: (name, progress = () => {}) => new Promise((ok, fail) => {
           let bytes, at = 0;
-          c.files.addEventListener('close', () => fail(new Error('The host left.')));
+          const done = new AbortController(), { signal } = done;
+          signal.addEventListener('abort', () => fail(new Error('The host left.')));   // does nothing if it went well
+          c.files.addEventListener('close', () => done.abort(), { signal });
           c.files.addEventListener('message', ({ data }) => {
-            if (typeof data === 'string') { const { size } = JSON.parse(data); if (!size) fail(new Error("The host can't send Red Alert's files.")); bytes = new Uint8Array(size); return; }
+            if (typeof data === 'string') { const { size } = JSON.parse(data); if (!size) { fail(new Error("The host can't send the files.")); done.abort(); return; } bytes = new Uint8Array(size); return; }
             bytes.set(new Uint8Array(data), at);
             at += data.byteLength;
             progress(at / bytes.length);
-            if (at === bytes.length) ok(bytes);
-          });
-          c.files.send('zip');
+            if (at === bytes.length) { ok(bytes); done.abort(); }
+          }, { signal });
+          c.files.send(name);
         }),
       }));
     });
