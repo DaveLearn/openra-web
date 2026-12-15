@@ -21,6 +21,9 @@
     <!-- For profiling: -p:WasmNativeStrip=false keeps the function names -->
     <EmccExtraLDFlags>-lGL -lhtml5 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2</EmccExtraLDFlags>
 
+    <!-- Keep the paths of the computer it was built on out of the files -->
+    <EmccExtraCFlags>-ffile-prefix-map=$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))=/src</EmccExtraCFlags>
+
     <!-- OpenRA finds its types by name from yaml files, which the trimmer can't see: keep them whole. -->
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>partial</TrimMode>

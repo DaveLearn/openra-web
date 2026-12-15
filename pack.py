@@ -3,7 +3,7 @@ one zip, and the licences. No Red Alert files.
 
 The version includes a fingerprint of all of it. Players must match exactly, or
 their games would drift apart, so OpenRA turns away anyone with another version."""
-import hashlib, pathlib, re, shutil, zipfile
+import base64, hashlib, pathlib, re, shutil, zipfile
 root = pathlib.Path(__file__).resolve().parent
 engine, built, site = root / 'engine', root / 'build/publish/wwwroot', root / 'build/site'
 
@@ -27,6 +27,21 @@ for old in site.iterdir():
     if old.name != '.git':
         shutil.rmtree(old) if old.is_dir() and not old.is_symlink() else old.unlink()
 shutil.copytree(built, site, dirs_exist_ok=True)
+
+# .NET's tools leave this computer's folder names in a few files. Blank them, and
+# correct the checksums the loader holds for those files.
+home = str(root.parent).encode()
+framework = list((site / '_framework').iterdir())
+digest = lambda data: base64.b64encode(hashlib.sha256(data).digest())
+for f in framework:
+    data = f.read_bytes()
+    if home not in data:
+        continue
+    clean = data.replace(home, b'/' + b'x' * (len(home) - 1))
+    f.write_bytes(clean)
+    for js in framework:
+        if js.suffix == '.js' and digest(data) in (text := js.read_bytes()):
+            js.write_bytes(text.replace(digest(data), digest(clean)))
 
 with zipfile.ZipFile(site / 'openra.zip', 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for name, data in files.items():
