@@ -25,6 +25,8 @@ namespace OpenRA.Web
 		const string EngineDir = "/openra";
 		const string SupportDir = "/support";
 
+		const string HostName = "the-host";
+
 		static void Main() { }
 
 		static int Unpack(byte[] zip, string folder)
@@ -60,10 +62,14 @@ namespace OpenRA.Web
 		{
 			Directory.CreateDirectory(SupportDir);
 			Game.PlatformFactory = () => new WebPlatform();
+
+			// The host is always peer 0 to a guest
+			Game.LinkFactory = target => target.ToString().StartsWith(HostName) ? WebLink.Open(0) : null;
 			Game.InitializeForFrames(["Game.Mod=ra", "Engine.EngineDir=" + EngineDir, "Engine.SupportDir=" + SupportDir,
 				// Nothing is sent to or fetched from OpenRA's servers
 				"Debug.SendSystemInformation=False", "Debug.SystemInformationVersionPrompt=1000", "Debug.CheckVersion=False", "Game.FetchNews=False",
-				"Server.DiscoverNatDevices=False", .. args]);
+				"Server.DiscoverNatDevices=False", "Server.AdvertiseOnline=False", "Server.AdvertiseOnLocalNetwork=False",
+				"Server.QueryMapRepository=False", "Server.EnableGeoIP=False", .. args]);
 		}
 
 		[JSExport]
@@ -71,6 +77,51 @@ namespace OpenRA.Web
 
 		[JSExport]
 		internal static void Input(int type, int a, int b, int c, int d) { WebWindow.AddInput(type, a, b, c, d); }
+
+		/// <summary>Whether this browser has a multiplayer lobby open (1), a match running (2) or neither (0).</summary>
+		[JSExport]
+		internal static int Hosting() { return Game.HostingLobby ? 1 : Game.HostingMatch ? 2 : 0; }
+
+		/// <summary>Host: a player wants to come in. False if there is no lobby open.</summary>
+		[JSExport]
+		internal static bool PeerJoined(int id)
+		{
+			if (!Game.HostingLobby)
+				return false;
+
+			return Game.AddRemoteClient(WebLink.Open(id));
+		}
+
+		[JSExport]
+		internal static void PeerData(int id, byte[] data) { WebLink.Received(id, data); }
+
+		[JSExport]
+		internal static void PeerLeft(int id) { WebLink.Ended(id); }
+
+		/// <summary>Guest: go to the host's lobby. False if the player is in the middle of something else.</summary>
+		[JSExport]
+		internal static bool JoinHost()
+		{
+			if (Game.WebWorld == null || Game.WebWorld.Type != WorldType.Shellmap || Game.InLobby)
+				return false;
+
+			Game.RunAfterTick(() => Game.RemoteDirectConnect(new ConnectionTarget(HostName, 1)));
+			return true;
+		}
+
+		[JSExport]
+		internal static string ReadSettings()
+		{
+			var path = SupportDir + "/settings.yaml";
+			return File.Exists(path) ? File.ReadAllText(path) : "";
+		}
+
+		[JSExport]
+		internal static void WriteSettings(string text)
+		{
+			Directory.CreateDirectory(SupportDir);
+			File.WriteAllText(SupportDir + "/settings.yaml", text);
+		}
 
 		/// <summary>Average milliseconds from the engine's own counters, for measuring speed.</summary>
 		[JSExport]
@@ -124,6 +175,18 @@ namespace OpenRA.Web
 			Game.Ticks = Game.Draws = 0;
 			Game.TickTime = Game.DrawTime = Game.WorstTick = 0;
 			return r;
+		}
+
+		/// <summary>For testing: what the lobby's buttons send, such as "state Ready" or "startgame".</summary>
+		[JSExport]
+		internal static void Command(string command) { Game.IssueCommand(command); }
+
+		/// <summary>For testing: world tick, its fingerprint (all players must agree on it), out of sync, players left.</summary>
+		[JSExport]
+		internal static string SyncState()
+		{
+			var w = Game.WebWorld;
+			return w == null ? "" : $"{w.Type} {w.WorldTick} {w.SyncHash():X8} {Game.OutOfSync} {w.Players.Where(p => p.Playable).Select(p => $"{p.PlayerName}:{p.WinState}:{p.IsBot}").JoinWith(",")}";
 		}
 
 		[JSExport]

@@ -17,3 +17,5 @@ NUGET_PACKAGES = "$PIXI_PROJECT_ROOT/build/nuget"
 build = "dotnet publish web/OpenRA.Web.csproj -c Release -o build/publish"
 stage = "bash stage.sh"
 serve = "python3 serve.py"
+# Quicker to build, slower to run: for trying things out
+build-dev = "dotnet publish web/OpenRA.Web.csproj -c Release -o build/publish -p:RunAOTCompilation=false"

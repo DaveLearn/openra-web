@@ -1,19 +1,38 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
 <title>OpenRA</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; color: #ddd; font: 16px system-ui, sans-serif; overflow: hidden }
   #canvas { display: block; width: 100vw; height: 100vh; outline: none; touch-action: none }
-  #status, #install { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 1em; pointer-events: none; white-space: pre-wrap }
-  #install { pointer-events: auto }
-  #install[hidden], #status[hidden] { display: none }
+  [hidden] { display: none !important }
+  .full { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; gap: 1em }
+  #status { pointer-events: none; white-space: pre-wrap }
+  #wrong { color: #f88 }
+  input, button { font: inherit; color: #eee; background: #311; border: 1px solid #844; padding: .4em .7em }
+  button { background: #722; cursor: pointer }
+  a { color: #f99 }
+  .bar { position: fixed; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: .5em; align-items: center; justify-content: center; background: #200d; border: 1px solid #844; padding: .4em .7em; font-size: 14px }
+  #invite { top: 0 }
+  #notice { bottom: 8px }
+  #link { width: 22em }
+  #local { flex-basis: 100%; text-align: center; color: #fb8 }
   #meter { position: fixed; left: 8px; top: 8px; margin: 0; padding: 4px 8px; background: #000a; color: #8f8; font: 12px/1.4 monospace; pointer-events: none }
-  #meter[hidden] { display: none }
 </style>
 <canvas id="canvas" tabindex="0"></canvas>
-<pre id="meter"></pre>
-<div id="status">Loading…</div>
-<div id="install" hidden><p>Choose <b>ra-quickinstall.zip</b>, Red Alert's freeware files as OpenRA packs them.</p><input id="file" type="file" accept=".zip"></div>
+<pre id="meter" hidden></pre>
+<div id="status" class="full">Loading…</div>
+<div id="install" class="full" hidden>
+  <p>Red Alert has been free since 2008. Get <a href="https://openra.0x47.net/ra-quickinstall.zip">ra-quickinstall.zip</a> (13.5 MB), then choose it here. You only need to do this once.</p>
+  <input id="file" type="file" accept=".zip">
+  <p id="wrong" hidden>That isn't ra-quickinstall.zip, or it was damaged on the way.</p>
+</div>
+<form id="welcome" class="full" hidden>
+  <label>Your name <input id="name" maxlength="16" autocomplete="off"></label>
+  <button>Join the game</button>
+</form>
+<div id="invite" class="bar" hidden>Invite link <input id="link" readonly><button id="copy">Copy</button><span id="local">This link only works on this computer, because the page is running on it.</span></div>
+<div id="notice" class="bar" hidden><span id="noticeText"></span><button id="noticeButton" hidden></button></div>
 <script type="module" src="main.js"></script>
 </html>

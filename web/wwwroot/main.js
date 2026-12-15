@@ -1,10 +1,13 @@
 import { dotnet } from './_framework/dotnet.js';
 import * as audio from './audio.js';
 import * as page from './page.js';
+import * as net from './net.js';
 
-const status = document.getElementById('status');
+const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const say = text => { status.textContent = text; console.log(text); };
+const joining = params.get('join');
+const status = $('status'), canvas = $('canvas');
+const say = text => { status.textContent = text; status.hidden = !text; if (text && !text.endsWith('%')) console.log(text); };
 // Lets the page draw its message before the engine keeps the thread busy
 const breathe = () => new Promise(r => setTimeout(r, 30));
 const fetchBytes = async url => {
@@ -13,65 +16,172 @@ const fetchBytes = async url => {
   return new Uint8Array(await r.arrayBuffer());
 };
 
-const GAME_ZIP_SHA1 = '44241f68e69db9511db82cf83c174737ccda300b';
-async function gameFiles() {
+// ---- Red Alert's files ----
+
+const ZIP_SHA1 = '44241f68e69db9511db82cf83c174737ccda300b';
+const isRightZip = async bytes => [...new Uint8Array(await crypto.subtle.digest('SHA-1', bytes))].map(b => b.toString(16).padStart(2, '0')).join('') === ZIP_SHA1;
+let zip;
+
+async function gameFiles(fromHost) {
   const store = await caches.open('red-alert');
   const saved = await store.match('/ra-quickinstall.zip');
-  if (saved) return new Uint8Array(await saved.arrayBuffer());
-  // For testing on this computer only: never published
-  if (params.has('dev')) return fetchBytes('dev/ra-quickinstall.zip');
-
-  say('');
-  document.getElementById('install').hidden = false;
-  const input = document.getElementById('file');
-  for (;;) {
-    await new Promise(r => input.addEventListener('change', r, { once: true }));
-    const bytes = new Uint8Array(await input.files[0].arrayBuffer());
-    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-1', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
-    input.value = '';
-    if (hash !== GAME_ZIP_SHA1) { say('That is not ra-quickinstall.zip, or it was damaged.'); continue; }
-    await store.put('/ra-quickinstall.zip', new Response(bytes));
-    document.getElementById('install').hidden = true;
-    return bytes;
+  if (saved) return zip = new Uint8Array(await saved.arrayBuffer());
+  let bytes;
+  if (params.has('dev')) bytes = await fetchBytes('dev/ra-quickinstall.zip');   // this computer only: never published
+  else if (fromHost) {
+    const { zip: ask } = await fromHost;
+    bytes = await ask(p => say(`Getting Red Alert's files from the host… ${Math.round(p * 100)}%`));
+    if (!await isRightZip(bytes)) throw new Error("The files from the host were damaged. Reload to try again.");
+  } else {
+    say('');
+    $('install').hidden = false;
+    for (;;) {
+      await new Promise(r => $('file').addEventListener('change', r, { once: true }));
+      bytes = new Uint8Array(await $('file').files[0].arrayBuffer());
+      $('file').value = '';
+      if (await isRightZip(bytes)) break;
+      $('wrong').hidden = false;
+    }
+    $('install').hidden = true;
   }
+  if (!params.has('dev')) await store.put('/ra-quickinstall.zip', new Response(bytes));
+  return zip = bytes;
 }
 
+// ---- Settings, kept between visits ----
+
+const SETTINGS = 'openra-settings';
+let savedSettings = localStorage.getItem(SETTINGS) ?? '';
+
+// Someone following an invite has no use for the game's first-run screen: ask only for a name
+async function askName() {
+  say('');
+  $('welcome').hidden = false;
+  $('name').focus();
+  await new Promise(r => $('welcome').addEventListener('submit', e => { e.preventDefault(); r(); }, { once: true }));
+  $('welcome').hidden = true;
+  const name = $('name').value.replace(/[^\p{L}\p{N} _.'-]/gu, '').trim().slice(0, 16) || 'Commander';
+  savedSettings = `Player:\n\tName: ${name}\nGame:\n\tIntroductionPromptVersion: 2\n`;
+  localStorage.setItem(SETTINGS, savedSettings);
+}
+
+// ---- Multiplayer ----
+
+const options = { via: params.get('via'), lan: params.has('lan') };
+let game, invite, opening, hostState = 0, joinedOnce = false;
+
+async function showInvite() {
+  opening ??= net.host(options).then(i => {
+    const url = new URL(location.pathname, location.href);
+    for (const [k, v] of Object.entries(i)) url.searchParams.set(k, v);
+    if (options.via) url.searchParams.set('via', options.via);
+    if (options.lan) url.searchParams.set('lan', '1');
+    invite = url.href;
+  });
+  $('link').value = 'Making the invite link…';
+  $('invite').hidden = false;
+  $('local').hidden = !['localhost', '127.0.0.1'].includes(location.hostname);
+  try { await opening; $('link').value = invite; } catch (e) { opening = undefined; $('link').value = `No invite link: ${e.message ?? e}`; }
+}
+$('copy').addEventListener('click', async () => {
+  if (!invite) return;
+  try { await navigator.clipboard.writeText(invite); } catch { $('link').select(); document.execCommand('copy'); }
+  $('copy').textContent = 'Copied';
+  setTimeout(() => { $('copy').textContent = 'Copy'; canvas.focus(); }, 1500);
+});
+
+// Host: follow what the game is doing
+let hosting = 0;
+function watchHosting() {
+  const now = game.Hosting();
+  if (now === hosting) return;
+  hosting = now;
+  net.setState(now);
+  if (now === 1) showInvite(); else $('invite').hidden = true;
+}
+
+// Guest: go to the lobby by itself the first time, with a button after that
+function hostChanged() {
+  if (!game || !joining) return;
+  const there = hostState === 1;
+  if (there && !joinedOnce) { joinedOnce = true; if (game.JoinHost()) { notice(''); return; } }
+  if (there) notice('The host has a lobby open.', 'Join', () => { if (game.JoinHost()) notice(''); else notice('Leave your current game first, then press Join.', 'Join', hostChangedAgain); });
+  else notice(hostState === 2 && !joinedOnce ? 'The match has already started. You can join when the host opens the next lobby.' : !joinedOnce ? 'Waiting for the host to open a lobby…' : '');
+}
+const hostChangedAgain = () => { if (game.JoinHost()) notice(''); };
+
+function notice(text, label, action) {
+  $('notice').hidden = !text;
+  $('noticeText').textContent = text;
+  $('noticeButton').hidden = !label;
+  $('noticeButton').textContent = label ?? '';
+  $('noticeButton').onclick = () => { action(); canvas.focus(); };
+}
+
+net.setup({
+  log: text => console.log('[net]', text),
+  zip: () => zip,
+  state: now => { hostState = now; hostChanged(); },
+  lost: () => { hostState = 0; notice('Lost the connection to the host.'); },
+});
+
+// ---- Start, then run ----
+
+const speed = window.speed = { frames: 0, work: 0, worst: 0, time: {} };
 try {
   const t0 = performance.now();
-  const time = {};
-  const mark = (name, from) => { time[name] = Math.round(performance.now() - from); };
-
+  const mark = (name, from) => { speed.time[name] = Math.round(performance.now() - from); };
   say('Loading…');
-  const content = await gameFiles();
-  let t = performance.now();
-  const [runtime, engineFiles] = await Promise.all([dotnet.create(), fetchBytes('openra.zip')]);
-  mark('download', t);
+
+  const runtimeReady = dotnet.create(), engineFiles = fetchBytes('openra.zip');
+  const host = joining ? net.connect(joining, params.get('h'), options) : null;
+  if (joining && !savedSettings) await askName();
+  say(joining ? 'Connecting to the host…' : 'Loading…');
+  const content = await gameFiles(host);
+  say('Loading…');
+  const runtime = await runtimeReady;
+  mark('download', t0);
   runtime.setModuleImports('audio', audio);
   runtime.setModuleImports('page', page);
+  runtime.setModuleImports('net', net);
   await runtime.runMain();
-  const game = (await runtime.getAssemblyExports('OpenRA.Web')).OpenRA.Web.Program;
-  window.game = game;
+  const exports = (await runtime.getAssemblyExports('OpenRA.Web')).OpenRA.Web.Program;
 
   say('Unpacking…');
   await breathe();
-  t = performance.now();
-  game.AddEngineFiles(engineFiles);
-  game.AddGameFiles(content);
+  let t = performance.now();
+  exports.AddEngineFiles(await engineFiles);
+  exports.AddGameFiles(content);
+  if (savedSettings) exports.WriteSettings(savedSettings);
   mark('unpack', t);
 
   say('Starting Red Alert…');
   page.sizeCanvas();
   await breathe();
   t = performance.now();
-  game.Start(params.getAll('arg'));
+  exports.Start(params.getAll('arg'));
   mark('start', t);
+  game = window.game = exports;
+  net.setGame(game);
   page.startInput((...e) => game.Input(...e));
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => audio.unlock(), { capture: true });
-  status.hidden = true;
+  say('');
+  if (joining) {
+    // The game is fine without the host, so only say so
+    notice('Connecting to the host…');
+    host.then(() => hostChanged());
+  }
 
-  // Frames a second, and milliseconds in each part of the game. F8 hides it.
-  const meter = document.getElementById('meter');
-  addEventListener('keydown', e => { if (e.code === 'F8') { meter.hidden = !meter.hidden; e.preventDefault(); e.stopPropagation(); } }, { capture: true });
+  // Frames a second, and milliseconds in each part of the game. F8 shows or hides it.
+  const meter = $('meter');
+  meter.hidden = localStorage.getItem('openra-meter') === 'off';
+  addEventListener('keydown', e => {
+    if (e.code !== 'F8') return;
+    meter.hidden = !meter.hidden;
+    localStorage.setItem('openra-meter', meter.hidden ? 'off' : 'on');
+    e.preventDefault();
+    e.stopPropagation();
+  }, { capture: true });
   let last = 0, gap = 0, shown = performance.now(), count = 0;
   const measure = now => {
     if (last) gap = Math.max(gap, now - last);
@@ -87,22 +197,45 @@ try {
     }
     shown = now; count = 0; gap = 0;
   };
-  const canvas = document.getElementById('canvas');
 
-  const speed = window.speed = { frames: 0, work: 0, worst: 0, time };
-  const frame = now => {
-    measure(now);
+  let ended = false, lastStep = performance.now();
+  const step = visible => {
+    if (ended) return false;
     const a = performance.now();
-    if (!game.Frame(true)) { say('The game has ended. Reload to play again.'); status.hidden = false; return; }
+    lastStep = a;
+    try {
+      if (!game.Frame(visible)) { ended = true; say('The game has ended. Reload to play again.'); return false; }
+    } catch (e) {
+      ended = true;
+      console.error(e);
+      say(`The game crashed: ${e?.message ?? e}\nReload to start again.`);
+      return false;
+    }
     const ms = performance.now() - a;
-    if (!speed.frames++) { mark('firstFrame', a); mark('total', t0); console.log(JSON.stringify(time)); }
     speed.work += ms;
     speed.worst = Math.max(speed.worst, ms);
+    return true;
+  };
+  const frame = now => {
+    measure(now);
+    if (!step(true)) return;
+    if (!speed.frames++) { mark('total', t0); console.log(JSON.stringify(speed.time)); }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+
+  // Browsers stop drawing a page nobody can see, but the others are still playing:
+  // a worker's timer keeps the game going.
+  const beat = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 20)'])));
+  beat.onmessage = () => { if (document.hidden || performance.now() - lastStep > 150) step(false); };
+
+  setInterval(() => {
+    if (ended) return;
+    watchHosting();
+    const now = game.ReadSettings();
+    if (now && now !== savedSettings) localStorage.setItem(SETTINGS, savedSettings = now);
+  }, 500);
 } catch (e) {
   console.error(e);
-  status.hidden = false;
   say(`Something went wrong: ${e?.message ?? e}`);
 }

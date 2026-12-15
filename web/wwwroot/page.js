@@ -180,6 +180,7 @@ export function startInput(send) {
   }, { passive: false });
 
   const key = (e, type) => {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement) return;
     modifiers(e);
     const one = [...e.key].length === 1 ? e.key : '';
     const code = one ? one.toLowerCase().codePointAt(0) : keycodes.get(e.code);
