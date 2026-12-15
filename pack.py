@@ -1,5 +1,5 @@
 """Puts the page together in build/site: the built engine, OpenRA's own files in
-one zip, and the licences. No Red Alert files.
+a zip for each game, and the licences. None of the original games' files.
 
 The version includes a fingerprint of all of it. Players must match exactly, or
 their games would drift apart, so OpenRA turns away anyone with another version."""
@@ -8,7 +8,9 @@ root = pathlib.Path(__file__).resolve().parent
 engine, built, site = root / 'engine', root / 'build/publish/wwwroot', root / 'build/site'
 
 files = {'global mix database.dat': (engine / 'global mix database.dat').read_bytes()}
-for top in ('mods/ra', 'mods/common', 'mods/ra-content', 'mods/common-content', 'glsl'):
+GAMES = ('ra', 'cnc', 'd2k')
+own = lambda game: (f'mods/{game}', f'mods/{game}-content')
+for top in ('mods/common', 'mods/common-content', 'glsl', *(d for g in GAMES for d in own(g))):
     for f in sorted((engine / top).rglob('*')):
         if f.is_file():
             files[str(f.relative_to(engine))] = f.read_bytes()
@@ -43,12 +45,16 @@ for f in framework:
         if js.suffix == '.js' and digest(data) in (text := js.read_bytes()):
             js.write_bytes(text.replace(digest(data), digest(clean)))
 
-with zipfile.ZipFile(site / 'openra.zip', 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-    for name, data in files.items():
-        if name.endswith('.yaml'):
-            data = data.replace(b'{DEV_VERSION}', version.encode())
-        z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
-    z.writestr(zipfile.ZipInfo('VERSION', (2026, 1, 1, 0, 0, 0)), version + '\n')
+for game in GAMES:
+    others = tuple(d + '/' for g in GAMES if g != game for d in own(g))
+    with zipfile.ZipFile(site / f'openra-{game}.zip', 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for name, data in files.items():
+            if name.startswith(others):
+                continue
+            if name.endswith('.yaml'):
+                data = data.replace(b'{DEV_VERSION}', version.encode())
+            z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
+        z.writestr(zipfile.ZipInfo('VERSION', (2026, 1, 1, 0, 0, 0)), version + '\n')
 
 # A new build must never run with files a browser kept from the last one
 page = hashlib.sha256(b''.join((site / n).read_bytes() for n in ('main.js', 'net.js', 'page.js', 'audio.js')) + build.encode()).hexdigest()[:8]
@@ -58,7 +64,7 @@ def stamp(name, *targets):
         s, n = re.subn(re.escape(t) + r"(['\"])", rf'{t}?v={page}\1', s)
         assert n, (name, t)
     (site / name).write_text(s)
-stamp('main.js', './audio.js', './page.js', './net.js', 'openra.zip')
+stamp('main.js', './audio.js', './page.js', './net.js', *(f'openra-{g}.zip' for g in GAMES))
 stamp('index.html', 'main.js')
 
 shutil.copytree(root / 'licenses', site / 'licenses')

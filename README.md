@@ -1,15 +1,18 @@
 # openra-web
 
-[OpenRA](https://www.openra.net) (Red Alert) in the browser: the real engine compiled
-to WebAssembly, with peer-to-peer multiplayer joined by an invite link.
+[OpenRA](https://www.openra.net) in the browser, with its Red Alert, Tiberian Dawn and
+Dune 2000 games: the real engine compiled to WebAssembly, with peer-to-peer
+multiplayer joined by an invite link.
 
 **Play:** <https://davelearn.github.io/openra-web/>
 
 An unofficial build, not affiliated with the OpenRA developers or Electronic Arts.
 
-Red Alert's files aren't included. The first time, the page asks for
-`ra-quickinstall.zip`, the freeware files OpenRA itself installs. Guests get them
-from the host, directly over WebRTC, and the page checks them against OpenRA's checksum.
+`?game=ra`, `?game=cnc` or `?game=d2k` opens a game directly; otherwise the page asks.
+
+The original games' files aren't included. The first time, the page asks for the zip
+that OpenRA itself installs for that game. Guests get it from the host, directly over
+WebRTC, and the page checks it against OpenRA's checksum.
 
 ## Playing together
 
@@ -20,8 +23,7 @@ lobby, guests get a button to join it.
 Edge, Chrome and Firefox can play together. Everyone needs the same build, which is
 checked on joining.
 
-Not working yet: campaign missions (they need Lua) and changing the window size
-without reloading.
+Not working yet: campaign missions (they need Lua).
 
 ## Build
 
@@ -33,8 +35,8 @@ Everything runs through [pixi](https://pixi.sh).
     pixi run serve          # http://localhost:8120
     pixi run publish-site   # builds, then pushes build/site to gh-pages
 
-With `ra-quickinstall.zip` in `build/content/`, <http://localhost:8120/?dev> uses it
-without asking. It is never published.
+With a game's zip in `build/content/`, <http://localhost:8120/?dev&game=ra> uses it
+without asking. These are never published.
 
 Page options: `lan` (no STUN), `via=torrent` (find each other over BitTorrent trackers
 instead of Nostr relays), `arg=Section.Key=value` (any OpenRA setting). F8 shows or

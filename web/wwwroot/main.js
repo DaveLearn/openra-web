@@ -16,27 +16,66 @@ const fetchBytes = async url => {
   return new Uint8Array(await r.arrayBuffer());
 };
 
-// ---- Red Alert's files ----
+// ---- Which game ----
 
-const ZIP_SHA1 = '44241f68e69db9511db82cf83c174737ccda300b';
-const isRightZip = async bytes => [...new Uint8Array(await crypto.subtle.digest('SHA-1', bytes))].map(b => b.toString(16).padStart(2, '0')).join('') === ZIP_SHA1;
-let zip;
+// `zip` is what OpenRA itself downloads for each game, `sha1` its checksum there, `folder` where OpenRA unpacks it.
+const GAMES = {
+  ra: {
+    name: 'Red Alert', engine: 'openra-ra.zip', folder: 'ra/v2',
+    zip: 'ra-quickinstall.zip', size: '13.5 MB', sha1: '44241f68e69db9511db82cf83c174737ccda300b',
+    mirrors: ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/', 'republic.community/hosted/files/command-and-conquer/openra/'],
+    about: 'The game has been free since 2008, and this is the file OpenRA itself installs.',
+  },
+  cnc: {
+    name: 'Tiberian Dawn', engine: 'openra-cnc.zip', folder: 'cnc',
+    zip: 'cnc-packages.zip', size: '7.9 MB', sha1: '72f337464963fa37d3688eb03e80eefd33669a3d',
+    mirrors: ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/', 'republic.community/hosted/files/command-and-conquer/openra/'],
+    about: 'The game has been free since 2007, and this is the file OpenRA itself installs.',
+  },
+  d2k: {
+    name: 'Dune 2000', engine: 'openra-d2k.zip', folder: 'd2k',
+    zip: 'd2k-quickinstall-v3.zip', size: '13.3 MB', sha1: '7bcaa55408a5e6995b43a0d02862c4e8574cf861',
+    mirrors: ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/d2k-v3/'],
+    about: 'This is the file OpenRA itself installs.',
+  },
+};
+
+// ?game= says which. Invites from before there was a choice are all for Red Alert.
+async function chooseGame() {
+  const asked = params.get('game');
+  if (Object.hasOwn(GAMES, asked)) return asked;
+  if (joining || params.has('dev')) return 'ra';
+  say('');
+  $('choose').hidden = false;
+  return new Promise(r => $('choose').addEventListener('click', e => {
+    const id = e.target.closest('[data-game]')?.dataset.game;
+    if (!id) return;
+    $('choose').hidden = true;
+    params.set('game', id);
+    history.replaceState(null, '', `?${params}`);
+    r(id);
+  }));
+}
+
+// ---- The original game's files ----
+
+let gameId, chosen, zip;
+const isRightZip = async bytes => [...new Uint8Array(await crypto.subtle.digest('SHA-1', bytes))].map(b => b.toString(16).padStart(2, '0')).join('') === chosen.sha1;
 
 async function gameFiles(fromHost) {
-  const store = await caches.open('red-alert');
-  const saved = await store.match('/ra-quickinstall.zip');
+  const store = await caches.open(gameId === 'ra' ? 'red-alert' : `openra-${gameId}`);
+  const saved = await store.match('/' + chosen.zip);
   if (saved) return zip = new Uint8Array(await saved.arrayBuffer());
   let bytes;
-  if (params.has('dev')) bytes = await fetchBytes('dev/ra-quickinstall.zip');   // this computer only: never published
+  if (params.has('dev')) bytes = await fetchBytes('dev/' + chosen.zip);   // this computer only: never published
   else if (fromHost) {
     const { zip: ask } = await fromHost;
-    bytes = await ask(p => say(`Getting Red Alert's files from the host… ${Math.round(p * 100)}%`));
+    bytes = await ask(p => say(`Getting ${chosen.name}'s files from the host… ${Math.round(p * 100)}%`));
     if (!await isRightZip(bytes)) throw new Error("The files from the host were damaged. Reload to try again.");
   } else {
     say('');
     // OpenRA's mirrors are run by volunteers: share the load
-    const mirrors = ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/', 'republic.community/hosted/files/command-and-conquer/openra/'];
-    $('mirror').href = `https://${mirrors[Math.floor(Math.random() * mirrors.length)]}ra-quickinstall.zip`;
+    $('mirror').href = `https://${chosen.mirrors[Math.floor(Math.random() * chosen.mirrors.length)]}${chosen.zip}`;
     $('install').hidden = false;
     for (;;) {
       const file = await new Promise(r => {
@@ -52,7 +91,7 @@ async function gameFiles(fromHost) {
     }
     $('install').hidden = true;
   }
-  if (!params.has('dev')) await store.put('/ra-quickinstall.zip', new Response(bytes));
+  if (!params.has('dev')) await store.put('/' + chosen.zip, new Response(bytes));
   return zip = bytes;
 }
 
@@ -81,6 +120,7 @@ let game, invite, opening, hostState = 0, joinedOnce = false;
 async function showInvite() {
   opening ??= net.host(options).then(i => {
     const url = new URL(location.pathname, location.href);
+    url.searchParams.set('game', gameId);
     for (const [k, v] of Object.entries(i)) url.searchParams.set(k, v);
     if (options.via) url.searchParams.set('via', options.via);
     if (options.lan) url.searchParams.set('lan', '1');
@@ -139,9 +179,19 @@ const speed = window.speed = { frames: 0, work: 0, worst: 0, time: {} };
 try {
   const t0 = performance.now();
   const mark = (name, from) => { speed.time[name] = Math.round(performance.now() - from); };
+  const runtimeReady = dotnet.create();
+  runtimeReady.catch(() => {});    // reported when it is waited for
+  gameId = await chooseGame();
+  chosen = GAMES[gameId];
+  document.title = `OpenRA: ${chosen.name}`;
+  for (const e of document.querySelectorAll('.game')) e.textContent = chosen.name;
+  for (const e of document.querySelectorAll('.zip')) e.textContent = chosen.zip;
+  for (const e of document.querySelectorAll('.logo')) e.src = `logo-${gameId}.png`;
+  $('size').textContent = chosen.size;
+  $('aboutFiles').textContent = chosen.about;
   say('Loading…');
 
-  const runtimeReady = dotnet.create(), engineFiles = fetchBytes('openra.zip');
+  const engineFiles = fetchBytes(chosen.engine);
   const host = joining ? net.connect(joining, params.get('h'), options) : null;
   if (joining && !savedSettings) await askName();
   say(joining ? 'Connecting to the host…' : 'Loading…');
@@ -159,15 +209,15 @@ try {
   await breathe();
   let t = performance.now();
   exports.AddEngineFiles(await engineFiles);
-  exports.AddGameFiles(content);
+  exports.AddGameFiles(content, chosen.folder);
   if (savedSettings) exports.WriteSettings(savedSettings);
   mark('unpack', t);
 
-  say('Starting Red Alert…');
+  say(`Starting ${chosen.name}…`);
   page.sizeCanvas();
   await breathe();
   t = performance.now();
-  exports.Start(params.getAll('arg'));
+  exports.Start(gameId, params.getAll('arg'));
   mark('start', t);
   game = window.game = exports;
   net.setGame(game);

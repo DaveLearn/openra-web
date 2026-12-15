@@ -7,9 +7,9 @@ SITE="$ROOT/build/site"
 REPO="$(git -C "$ROOT" remote get-url origin)"
 cd "$ROOT"
 python3 pack.py
-# Red Alert's files must never be published
-if find "$SITE" -path "$SITE/.git" -prune -o \( -iname '*quickinstall*' -o -name '*.mix' -o -name dev \) -print | grep .; then
-  echo "Red Alert's files are in the site: not publishing"; exit 1
+# The original games' files must never be published
+if find "$SITE" -path "$SITE/.git" -prune -o \( -iname '*quickinstall*' -o -iname 'cnc-packages*' -o -iname '*.mix' -o -iname '*.r16' -o -iname '*.rs' -o -name dev \) -print | grep .; then
+  echo "The original games' files are in the site: not publishing"; exit 1
 fi
 if [ ! -d "$SITE/.git" ]; then
   git -C "$SITE" init -q -b gh-pages

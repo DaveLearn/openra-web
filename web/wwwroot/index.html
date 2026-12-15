@@ -2,8 +2,8 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>OpenRA: Red Alert</title>
-<link rel="icon" href="logo.png">
+<title>OpenRA</title>
+<link rel="icon" href="logo-ra.png">
 <style>
   html, body { margin: 0; height: 100%; background: #000; color: #ddd; font: 16px system-ui, sans-serif; overflow: hidden }
   #canvas { display: block; width: 100vw; height: 100vh; outline: none; touch-action: none }
@@ -13,6 +13,8 @@
   .card { box-sizing: border-box; width: min(34em, 94vw); padding: 1.5em 2em; background: #3d1111; border: 3px solid #999; outline: 2px solid #000; line-height: 1.5; display: grid; justify-items: center; gap: 1em }
   .card img { width: 110px; height: 110px }
   .card h1 { margin: 0; font-size: 1.4em }
+  #games { display: flex; flex-wrap: wrap; gap: 1em; justify-content: center }
+  #games button { display: grid; justify-items: center; gap: .6em; width: 9.5em; padding: 1em .5em; font-size: 1em; cursor: pointer }
   .card p { margin: 0 }
   .card ol { margin: 0; text-align: left; padding-left: 1.4em }
   #install.over .card { border-color: #fd0 }
@@ -32,19 +34,27 @@
 <canvas id="canvas" tabindex="0"></canvas>
 <pre id="meter" hidden></pre>
 <div id="status" class="full">Loading…</div>
+<div id="choose" class="full" hidden><div class="card">
+  <h1>Which game?</h1>
+  <div id="games">
+    <button data-game="ra"><img src="logo-ra.png" alt="">Red Alert</button>
+    <button data-game="cnc"><img src="logo-cnc.png" alt="">Tiberian Dawn</button>
+    <button data-game="d2k"><img src="logo-d2k.png" alt="">Dune 2000</button>
+  </div>
+</div></div>
 <div id="install" class="full" hidden><div class="card">
-  <img src="logo.png" alt="">
-  <h1>Install Red Alert</h1>
+  <img class="logo" alt="">
+  <h1>Install <span class="game"></span></h1>
   <ol>
-    <li>Download <a id="mirror" href="https://openra.0x47.net/ra-quickinstall.zip">ra-quickinstall.zip</a> (13.5 MB). The game has been free since 2008, and this is the file OpenRA itself installs.</li>
+    <li>Download <a id="mirror" class="zip" href="#"></a> (<span id="size"></span>). <span id="aboutFiles"></span></li>
     <li>Drop it here, or choose it: <input id="file" type="file" accept=".zip"></li>
   </ol>
-  <p id="wrong" hidden>That isn't ra-quickinstall.zip, or it was damaged on the way. Please download it again.</p>
+  <p id="wrong" hidden>That isn't <span class="zip"></span>, or it was damaged on the way. Please download it again.</p>
   <p><small>You only need to do this once. Friends who join your games get it from you.</small></p>
 </div></div>
 <form id="welcome" class="full" hidden><div class="card">
-  <img src="logo.png" alt="">
-  <h1>You're invited to play Red Alert</h1>
+  <img class="logo" alt="">
+  <h1>You're invited to play <span class="game"></span></h1>
   <label>Your name <input id="name" maxlength="16" autocomplete="off"></label>
   <button>Join the game</button>
 </div></form>

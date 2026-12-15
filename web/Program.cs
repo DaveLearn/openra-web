@@ -53,19 +53,19 @@ namespace OpenRA.Web
 		[JSExport]
 		internal static int AddEngineFiles(byte[] zip) { return Unpack(zip, EngineDir); }
 
-		/// <summary>Red Alert's files, as OpenRA's quick install has them.</summary>
+		/// <summary>The original game's files, as OpenRA's quick install has them.</summary>
 		[JSExport]
-		internal static int AddGameFiles(byte[] zip) { return Unpack(zip, SupportDir + "/Content/ra/v2"); }
+		internal static int AddGameFiles(byte[] zip, string folder) { return Unpack(zip, SupportDir + "/Content/" + folder); }
 
 		[JSExport]
-		internal static void Start(string[] args)
+		internal static void Start(string mod, string[] args)
 		{
 			Directory.CreateDirectory(SupportDir);
 			Game.PlatformFactory = () => new WebPlatform();
 
 			// The host is always peer 0 to a guest
 			Game.LinkFactory = target => target.ToString().StartsWith(HostName) ? WebLink.Open(0) : null;
-			Game.InitializeForFrames(["Game.Mod=ra", "Engine.EngineDir=" + EngineDir, "Engine.SupportDir=" + SupportDir,
+			Game.InitializeForFrames(["Game.Mod=" + mod, "Engine.EngineDir=" + EngineDir, "Engine.SupportDir=" + SupportDir,
 				// Nothing is sent to or fetched from OpenRA's servers
 				"Debug.SendSystemInformation=False", "Debug.SystemInformationVersionPrompt=1000", "Debug.CheckVersion=False", "Game.FetchNews=False",
 				"Server.DiscoverNatDevices=False", "Server.AdvertiseOnline=False", "Server.AdvertiseOnLocalNetwork=False",

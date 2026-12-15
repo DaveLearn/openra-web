@@ -1,10 +1,11 @@
 #!/bin/bash
-# Assembles build/site. For testing on this computer it also links Red Alert's
-# files in build/site/dev (open /?dev); publish_site.sh removes them.
+# Assembles build/site. For testing on this computer it also links the original
+# games' files in build/site/dev (open /?dev&game=cnc); publish_site.sh removes them.
 set -e
 cd "$(dirname "$0")"
 python3 pack.py
-if [ -f build/content/ra-quickinstall.zip ]; then
+for zip in build/content/*.zip; do
+  [ -f "$zip" ] || continue
   mkdir -p build/site/dev
-  ln -sf ../../content/ra-quickinstall.zip build/site/dev/ra-quickinstall.zip
-fi
+  ln -sf "../../content/$(basename "$zip")" build/site/dev/
+done

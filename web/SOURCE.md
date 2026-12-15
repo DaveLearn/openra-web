@@ -9,11 +9,12 @@ This page runs OpenRA, compiled to WebAssembly.
 All of it is under the GNU GPL, version 3 or later. The libraries in it have
 their own licences: see licenses/README.txt.
 
-Red Alert's own files are not on this site. Electronic Arts made the game
-freeware in 2008; OpenRA's mirrors offer the files. Players pass them on to
-friends who join them, directly from browser to browser.
+The original games' own files are not on this site: OpenRA's mirrors offer them.
+Electronic Arts made Tiberian Dawn freeware in 2007 and Red Alert in 2008. Players
+pass the files on to friends who join them, directly from browser to browser.
 
 This is an unofficial build. It isn't affiliated with or endorsed by the OpenRA
 developers or Electronic Arts. Please report problems with it to
-https://github.com/DaveLearn/openra-web, not to OpenRA. Command & Conquer and
-Red Alert are trademarks of Electronic Arts.
+https://github.com/DaveLearn/openra-web, not to OpenRA. Command & Conquer,
+Red Alert and Tiberian Dawn are trademarks of Electronic Arts. Dune 2000 is a
+trademark of its owners.

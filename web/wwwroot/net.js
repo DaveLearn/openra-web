@@ -10,7 +10,7 @@
 //          {t:'no', n, state}  there is no lobby open (state as below)
 //   both:  {t:'end', n}        session n is over
 //   host:  {t:'state', state}  0 no game, 1 lobby open, 2 match running
-//   guest: {t:'zip'}           send me Red Alert's files (answered on the files channel)
+//   guest: {t:'zip'}           send me the original game's files (answered on the files channel)
 //
 // Sessions let players stay connected from one match to the next: anything
 // still on its way from the last one is dropped.
@@ -183,12 +183,12 @@ export async function connect(code, hostId, options) {
       const hello = setInterval(() => say(peer, { t: 'hi' }), 200);
       answered.then(() => clearInterval(hello));
       Promise.all([answered, opened(c.files)]).then(() => resolve({
-        // Red Alert's files, from the host
+        // The original game's files, from the host
         zip: progress => new Promise((ok, fail) => {
           let bytes, at = 0;
           c.files.addEventListener('close', () => fail(new Error('The host left.')));
           c.files.addEventListener('message', ({ data }) => {
-            if (typeof data === 'string') { const { size } = JSON.parse(data); if (!size) fail(new Error("The host can't send Red Alert's files.")); bytes = new Uint8Array(size); return; }
+            if (typeof data === 'string') { const { size } = JSON.parse(data); if (!size) fail(new Error("The host can't send the game's files.")); bytes = new Uint8Array(size); return; }
             bytes.set(new Uint8Array(data), at);
             at += data.byteLength;
             progress(at / bytes.length);

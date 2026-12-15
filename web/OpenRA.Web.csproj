@@ -38,12 +38,14 @@
     <TrimmerRootAssembly Include="OpenRA.Game" />
     <TrimmerRootAssembly Include="OpenRA.Mods.Common" />
     <TrimmerRootAssembly Include="OpenRA.Mods.Cnc" />
+    <TrimmerRootAssembly Include="OpenRA.Mods.D2k" />
     <TrimmerRootAssembly Include="OpenRA.Web" />
     <NativeFileReference Include="webgl.c" />
     <PackageReference Include="StbTrueTypeSharp" Version="1.26.12" />
     <ProjectReference Include="../engine/OpenRA.Game/OpenRA.Game.csproj" />
     <ProjectReference Include="../engine/OpenRA.Mods.Common/OpenRA.Mods.Common.csproj" />
     <ProjectReference Include="../engine/OpenRA.Mods.Cnc/OpenRA.Mods.Cnc.csproj" />
+    <ProjectReference Include="../engine/OpenRA.Mods.D2k/OpenRA.Mods.D2k.csproj" />
   </ItemGroup>
 
   <!-- OpenRA's own rendering code, unchanged: only the bindings under it (OpenGL.cs) are ours. -->
