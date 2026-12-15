@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>OpenRA</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #ddd; font: 16px system-ui, sans-serif; overflow: hidden }
+  #canvas { display: block; width: 100vw; height: 100vh; outline: none; touch-action: none }
+  #status, #install { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 1em; pointer-events: none; white-space: pre-wrap }
+  #install { pointer-events: auto }
+  #install[hidden], #status[hidden] { display: none }
+  #meter { position: fixed; left: 8px; top: 8px; margin: 0; padding: 4px 8px; background: #000a; color: #8f8; font: 12px/1.4 monospace; pointer-events: none }
+  #meter[hidden] { display: none }
+</style>
+<canvas id="canvas" tabindex="0"></canvas>
+<pre id="meter"></pre>
+<div id="status">Loading…</div>
+<div id="install" hidden><p>Choose <b>ra-quickinstall.zip</b>, Red Alert's freeware files as OpenRA packs them.</p><input id="file" type="file" accept=".zip"></div>
+<script type="module" src="main.js"></script>
+</html>

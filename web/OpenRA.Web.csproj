@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>13</LangVersion>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>OpenRA.Web</RootNamespace>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <WarningLevel>0</WarningLevel>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);CA1416;IL2026;IL3050;CS8981;WASM0001</NoWarn>
+    <OverrideHtmlAssetPlaceholders>false</OverrideHtmlAssetPlaceholders>
+
+    <!-- Compile everything ahead of time; the interpreter only runs code made at run time. -->
+    <RunAOTCompilation Condition="'$(RunAOTCompilation)' == ''">true</RunAOTCompilation>
+    <WasmStripILAfterAOT>false</WasmStripILAfterAOT>
+    <WasmBuildNative>true</WasmBuildNative>
+    <WasmEnableSIMD>true</WasmEnableSIMD>
+    <WasmAllowUndefinedSymbols>true</WasmAllowUndefinedSymbols>
+    <EmccInitialHeapSize>268435456</EmccInitialHeapSize>
+    <WasmNativeStrip>false</WasmNativeStrip>
+    <EmccExtraLDFlags>-lGL -lhtml5 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2</EmccExtraLDFlags>
+
+    <!-- OpenRA finds its types by name from yaml files, which the trimmer can't see: keep them whole. -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <EventSourceSupport>false</EventSourceSupport>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+    <DebuggerSupport>false</DebuggerSupport>
+    <CompressionEnabled>false</CompressionEnabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <TrimmerRootAssembly Include="OpenRA.Game" />
+    <TrimmerRootAssembly Include="OpenRA.Mods.Common" />
+    <TrimmerRootAssembly Include="OpenRA.Mods.Cnc" />
+    <TrimmerRootAssembly Include="OpenRA.Web" />
+    <NativeFileReference Include="webgl.c" />
+    <PackageReference Include="StbTrueTypeSharp" Version="1.26.12" />
+    <ProjectReference Include="../engine/OpenRA.Game/OpenRA.Game.csproj" />
+    <ProjectReference Include="../engine/OpenRA.Mods.Common/OpenRA.Mods.Common.csproj" />
+    <ProjectReference Include="../engine/OpenRA.Mods.Cnc/OpenRA.Mods.Cnc.csproj" />
+  </ItemGroup>
+
+  <!-- OpenRA's own rendering code, unchanged: only the bindings under it (OpenGL.cs) are ours. -->
+  <ItemGroup>
+    <Compile Include="../engine/OpenRA.Platforms.Default/Shader.cs;../engine/OpenRA.Platforms.Default/Texture.cs;../engine/OpenRA.Platforms.Default/FrameBuffer.cs;../engine/OpenRA.Platforms.Default/VertexBuffer.cs;../engine/OpenRA.Platforms.Default/StaticIndexBuffer.cs;../engine/OpenRA.Platforms.Default/ITextureInternal.cs;../engine/OpenRA.Platforms.Default/ThreadAffine.cs;../engine/OpenRA.Platforms.Default/MultiTapDetection.cs" LinkBase="Engine" />
+  </ItemGroup>
+</Project>
