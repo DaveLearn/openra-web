@@ -1,8 +1,8 @@
 import { dotnet } from './_framework/dotnet.js';
-import * as audio from './audio.js?v=0bb965b8';
-import * as page from './page.js?v=0bb965b8';
-import * as net from './net.js?v=0bb965b8';
-import * as disc from './disc.js?v=0bb965b8';
+import * as audio from './audio.js?v=0e0d2c39';
+import * as page from './page.js?v=0e0d2c39';
+import * as net from './net.js?v=0e0d2c39';
+import * as disc from './disc.js?v=0e0d2c39';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -22,21 +22,21 @@ const fetchBytes = async url => {
 // `zip` is what OpenRA itself downloads for each game, `sha1` its checksum there, `folder` where OpenRA unpacks it.
 const GAMES = {
   ra: {
-    name: 'Red Alert', engine: 'openra-ra.zip?v=0bb965b8', folder: 'ra/v2',
+    name: 'Red Alert', engine: 'openra-ra.zip?v=0e0d2c39', folder: 'ra/v2',
     zip: 'ra-quickinstall.zip', size: '13.5 MB', sha1: '44241f68e69db9511db82cf83c174737ccda300b',
     mirrors: ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/', 'republic.community/hosted/files/command-and-conquer/openra/'],
     about: 'The game has been free since 2008, and this is the file OpenRA itself installs.',
     disc: 'the Red Alert Allied or Soviet disc', unpack: ' and unpack it: the one you need is the .iso inside',
   },
   cnc: {
-    name: 'Tiberian Dawn', engine: 'openra-cnc.zip?v=0bb965b8', folder: 'cnc',
+    name: 'Tiberian Dawn', engine: 'openra-cnc.zip?v=0e0d2c39', folder: 'cnc',
     zip: 'cnc-packages.zip', size: '7.9 MB', sha1: '72f337464963fa37d3688eb03e80eefd33669a3d',
     mirrors: ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/', 'republic.community/hosted/files/command-and-conquer/openra/'],
     about: 'The game has been free since 2007, and this is the file OpenRA itself installs.',
     disc: 'the Tiberian Dawn GDI or Nod disc',
   },
   d2k: {
-    name: 'Dune 2000', engine: 'openra-d2k.zip?v=0bb965b8', folder: 'd2k',
+    name: 'Dune 2000', engine: 'openra-d2k.zip?v=0e0d2c39', folder: 'd2k',
     zip: 'd2k-quickinstall-v3.zip', size: '13.3 MB', sha1: '7bcaa55408a5e6995b43a0d02862c4e8574cf861',
     mirrors: ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/d2k-v3/'],
     about: 'This is the file OpenRA itself installs.',
@@ -220,7 +220,9 @@ net.setup({
   file: name => name === 'zip' ? zip : savedMusic(),
   hasMusic: () => hasMusic,
   state: (now, music) => { hostState = now; hostChanged(); hostHasMusic = !!music; musicFromHost(); },
-  lost: () => { hostState = 0; notice('Lost the connection to the host.'); },
+  lost: () => { hostState = 0; notice('Lost the connection to the host.', 'Join again', () => location.reload()); },
+  // Looking for the host goes on by itself; the button is for the impatient
+  status: text => notice(text, 'Try again', () => fromHost.retry()),
 });
 
 // ---- Start, then run ----
@@ -243,9 +245,9 @@ try {
   say('Loading…');
 
   const engineFiles = fetchBytes(chosen.engine);
-  const host = fromHost = joining ? net.connect(joining, params.get('h'), options) : null;
+  const host = fromHost = joining ? net.connect(joining, options) : null;
   if (joining && !savedSettings) await askName();
-  say(joining ? 'Connecting to the host…' : 'Loading…');
+  say(joining ? 'Waiting for the host…' : 'Loading…');
   const content = await gameFiles(host);
   say('Loading…');
   const runtime = await runtimeReady;
@@ -280,8 +282,6 @@ try {
   say('');
   $('about').hidden = true;
   if (joining) {
-    // The game is fine without the host, so only say so
-    notice('Connecting to the host…');
     host.then(() => { hostChanged(); musicFromHost(); });
   }
 
