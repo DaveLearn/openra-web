@@ -1,8 +1,8 @@
 import { dotnet } from './_framework/dotnet.js';
-import * as audio from './audio.js?v=0e0d2c39';
-import * as page from './page.js?v=0e0d2c39';
-import * as net from './net.js?v=0e0d2c39';
-import * as disc from './disc.js?v=0e0d2c39';
+import * as audio from './audio.js?v=4a313de7';
+import * as page from './page.js?v=4a313de7';
+import * as net from './net.js?v=4a313de7';
+import * as disc from './disc.js?v=4a313de7';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -22,21 +22,21 @@ const fetchBytes = async url => {
 // `zip` is what OpenRA itself downloads for each game, `sha1` its checksum there, `folder` where OpenRA unpacks it.
 const GAMES = {
   ra: {
-    name: 'Red Alert', engine: 'openra-ra.zip?v=0e0d2c39', folder: 'ra/v2',
+    name: 'Red Alert', engine: 'openra-ra.zip?v=4a313de7', folder: 'ra/v2',
     zip: 'ra-quickinstall.zip', size: '13.5 MB', sha1: '44241f68e69db9511db82cf83c174737ccda300b',
     mirrors: ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/', 'republic.community/hosted/files/command-and-conquer/openra/'],
     about: 'The game has been free since 2008, and this is the file OpenRA itself installs.',
     disc: 'the Red Alert Allied or Soviet disc', unpack: ' and unpack it: the one you need is the .iso inside',
   },
   cnc: {
-    name: 'Tiberian Dawn', engine: 'openra-cnc.zip?v=0e0d2c39', folder: 'cnc',
+    name: 'Tiberian Dawn', engine: 'openra-cnc.zip?v=4a313de7', folder: 'cnc',
     zip: 'cnc-packages.zip', size: '7.9 MB', sha1: '72f337464963fa37d3688eb03e80eefd33669a3d',
     mirrors: ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/', 'republic.community/hosted/files/command-and-conquer/openra/'],
     about: 'The game has been free since 2007, and this is the file OpenRA itself installs.',
     disc: 'the Tiberian Dawn GDI or Nod disc',
   },
   d2k: {
-    name: 'Dune 2000', engine: 'openra-d2k.zip?v=0e0d2c39', folder: 'd2k',
+    name: 'Dune 2000', engine: 'openra-d2k.zip?v=4a313de7', folder: 'd2k',
     zip: 'd2k-quickinstall-v3.zip', size: '13.3 MB', sha1: '7bcaa55408a5e6995b43a0d02862c4e8574cf861',
     mirrors: ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/d2k-v3/'],
     about: 'This is the file OpenRA itself installs.',
@@ -78,7 +78,8 @@ async function gameFiles(fromHost) {
     if (!await isRightZip(bytes)) throw new Error("The files from the host were damaged. Reload to try again.");
   } else {
     say('');
-    // OpenRA's mirrors are run by volunteers: share the load
+    // OpenRA's mirrors are run by volunteers: share the load. The link has to open in a
+    // new tab: in Firefox, following it here would cancel the engine's own download.
     $('mirror').href = `https://${chosen.mirrors[Math.floor(Math.random() * chosen.mirrors.length)]}${chosen.zip}`;
     $('install').hidden = false;
     for (;;) {
@@ -276,6 +277,7 @@ try {
   exports.Start(gameId, !!chosen.disc, params.getAll('arg'));
   mark('start', t);
   game = window.game = exports;
+  sessionStorage.removeItem('openra-retried');
   net.setGame(game);
   page.startInput((...e) => game.Input(...e));
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => audio.unlock(), { capture: true });
@@ -351,5 +353,10 @@ try {
   }, 500);
 } catch (e) {
   console.error(e);
-  say(`Something went wrong: ${e?.message ?? e}`);
+  // What has been installed is kept, so starting again usually does it: try that once
+  if (!game && !sessionStorage.getItem('openra-retried')) {
+    sessionStorage.setItem('openra-retried', '1');
+    say('Loading was interrupted. Trying again…');
+    setTimeout(() => location.reload(), 1000);
+  } else say(`Something went wrong: ${e?.message ?? e}\nReload the page to try again.`);
 }
