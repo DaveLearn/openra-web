@@ -220,7 +220,9 @@ net.setup({
   file: name => name === 'zip' ? zip : savedMusic(),
   hasMusic: () => hasMusic,
   state: (now, music) => { hostState = now; hostChanged(); hostHasMusic = !!music; musicFromHost(); },
-  lost: () => { hostState = 0; notice('Lost the connection to the host.'); },
+  lost: () => { hostState = 0; notice('Lost the connection to the host.', 'Join again', () => location.reload()); },
+  // Looking for the host goes on by itself; the button is for the impatient
+  status: text => notice(text, 'Try again', () => fromHost.retry()),
 });
 
 // ---- Start, then run ----
@@ -243,9 +245,9 @@ try {
   say('Loading…');
 
   const engineFiles = fetchBytes(chosen.engine);
-  const host = fromHost = joining ? net.connect(joining, params.get('h'), options) : null;
+  const host = fromHost = joining ? net.connect(joining, options) : null;
   if (joining && !savedSettings) await askName();
-  say(joining ? 'Connecting to the host…' : 'Loading…');
+  say(joining ? 'Waiting for the host…' : 'Loading…');
   const content = await gameFiles(host);
   say('Loading…');
   const runtime = await runtimeReady;
@@ -280,8 +282,6 @@ try {
   say('');
   $('about').hidden = true;
   if (joining) {
-    // The game is fine without the host, so only say so
-    notice('Connecting to the host…');
     host.then(() => { hostChanged(); musicFromHost(); });
   }
 

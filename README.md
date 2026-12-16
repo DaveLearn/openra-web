@@ -45,8 +45,8 @@ Everything runs through [pixi](https://pixi.sh).
 With a game's zip in `build/content/`, <http://localhost:8120/?dev&game=ra> uses it
 without asking. These are never published.
 
-Page options: `lan` (no STUN), `via=torrent` (find each other over BitTorrent trackers
-instead of Nostr relays), `arg=Section.Key=value` (any OpenRA setting). F8 shows or
+Page options: `lan` (no STUN), `via=torrent` or `via=nostr` (find each other
+over only BitTorrent trackers or only Nostr relays, instead of both), `arg=Section.Key=value` (any OpenRA setting). F8 shows or
 hides the frame rate.
 
 ## How it fits together
@@ -63,6 +63,8 @@ hides the frame rate.
 - `web/wwwroot/main.js`: loading, invite link, settings. A Worker keeps the game going
   while the tab is hidden, so a host in the background doesn't hold everyone up.
 - `web/wwwroot/disc.js`: finds one file in a CD image without reading the rest.
+- `web/wwwroot/p2p.js`: finds the host and connects, trying again until it works. The other
+  Netfest games use the same file.
 - `pack.py`: puts the site together, and gives each build its own version.
 
 Every player's computer runs the whole battle and must get exactly the same result;

@@ -57,7 +57,7 @@ for game in GAMES:
         z.writestr(zipfile.ZipInfo('VERSION', (2026, 1, 1, 0, 0, 0)), version + '\n')
 
 # A new build must never run with files a browser kept from the last one
-page = hashlib.sha256(b''.join((site / n).read_bytes() for n in ('main.js', 'net.js', 'page.js', 'audio.js', 'disc.js')) + build.encode()).hexdigest()[:8]
+page = hashlib.sha256(b''.join((site / n).read_bytes() for n in ('main.js', 'net.js', 'page.js', 'audio.js', 'disc.js', 'p2p.js')) + build.encode()).hexdigest()[:8]
 def stamp(name, *targets):
     s = (site / name).read_text()
     for t in targets:
@@ -65,6 +65,7 @@ def stamp(name, *targets):
         assert n, (name, t)
     (site / name).write_text(s)
 stamp('main.js', './audio.js', './page.js', './net.js', './disc.js', *(f'openra-{g}.zip' for g in GAMES))
+stamp('net.js', './p2p.js')
 stamp('index.html', 'main.js')
 
 shutil.copytree(root / 'licenses', site / 'licenses')
