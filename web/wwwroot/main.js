@@ -78,7 +78,8 @@ async function gameFiles(fromHost) {
     if (!await isRightZip(bytes)) throw new Error("The files from the host were damaged. Reload to try again.");
   } else {
     say('');
-    // OpenRA's mirrors are run by volunteers: share the load
+    // OpenRA's mirrors are run by volunteers: share the load. The link has to open in a
+    // new tab: in Firefox, following it here would cancel the engine's own download.
     $('mirror').href = `https://${chosen.mirrors[Math.floor(Math.random() * chosen.mirrors.length)]}${chosen.zip}`;
     $('install').hidden = false;
     for (;;) {
@@ -276,6 +277,7 @@ try {
   exports.Start(gameId, !!chosen.disc, params.getAll('arg'));
   mark('start', t);
   game = window.game = exports;
+  sessionStorage.removeItem('openra-retried');
   net.setGame(game);
   page.startInput((...e) => game.Input(...e));
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => audio.unlock(), { capture: true });
@@ -351,5 +353,10 @@ try {
   }, 500);
 } catch (e) {
   console.error(e);
-  say(`Something went wrong: ${e?.message ?? e}`);
+  // What has been installed is kept, so starting again usually does it: try that once
+  if (!game && !sessionStorage.getItem('openra-retried')) {
+    sessionStorage.setItem('openra-retried', '1');
+    say('Loading was interrupted. Trying again…');
+    setTimeout(() => location.reload(), 1000);
+  } else say(`Something went wrong: ${e?.message ?? e}\nReload the page to try again.`);
 }
