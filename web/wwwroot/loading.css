@@ -1,0 +1,44 @@
+/* The loading screen. The engine keeps the page's thread busy for seconds at a
+   time, so everything here moves by animating only transform and opacity:
+   browsers do those without the page's help. */
+#status { pointer-events: none; gap: 1.1em; background: #000; --a: #999; --b: #333; overflow: hidden }
+#say { margin: 0; white-space: pre-wrap; font-weight: 600; letter-spacing: .04em; text-shadow: 0 1px 3px #000 }
+#progress { width: min(26em, 80vw); height: 12px; padding: 3px; border: 1px solid var(--a); background: #000a; overflow: hidden }
+#progress div { height: 100%; background: repeating-linear-gradient(90deg, var(--a) 0 9px, #0000 9px 12px) }
+/* Covers the part that is still to come, so that the segments keep their shape */
+#progress i { display: block; height: 100%; transform-origin: right; background: #0b0605; transition: transform .3s linear }
+#tips { position: relative; width: 100%; height: 1.5em; font-size: 14px; color: #bbb }
+#tips span { position: absolute; inset: 0; opacity: 0; animation: tip calc(var(--n) * 2.4s) linear infinite; animation-delay: calc(var(--i) * 2.4s) }
+@keyframes tip { 0% { opacity: 0 } 2%, 17% { opacity: 1 } 19%, 100% { opacity: 0 } }
+
+/* Nothing is happening any more: only the message */
+#status.still { background: #000c }
+#status.still > :not(#say), #status:not([data-game]) #art { display: none }
+
+#art { position: relative; width: 240px; height: 200px; perspective: 900px }
+/* A picture with some thickness: copies of it, one behind the other */
+.solid { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; animation: turn 4s linear infinite }
+.solid img { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; object-fit: contain; backface-visibility: hidden }
+@keyframes turn { from { transform: rotateY(0) } to { transform: rotateY(360deg) } }
+
+#status[data-game=ra] { --a: #e22; background:
+  linear-gradient(#0000 calc(50% - 170px), #7a1010 calc(50% - 170px) calc(50% - 167px), #2a0a0a calc(50% - 167px) calc(50% + 167px), #7a1010 calc(50% + 167px) calc(50% + 170px), #0000 calc(50% + 170px)),
+  radial-gradient(#3a0d0d, #0c0303 80%) }
+#status[data-game=ra] .solid { inset: 0 20px }
+
+#status[data-game=cnc] { --a: #d6a419; color: #f0cf6a; background:
+  repeating-linear-gradient(#0000 0 2px, #0006 2px 4px), url(load-cnc.png) center / min(1024px, 130vw) no-repeat, #000 }
+#status[data-game=cnc] #art { width: 300px; height: 150px }
+
+#status[data-game=d2k] { --a: #e08a2c; color: #ffd9a0; background: radial-gradient(circle at 50% 38%, #6b3510, #1c0c04 60%, #080302) }
+.planet, .orbit { position: absolute; inset: 0; margin: auto }
+#status[data-game=d2k] #art { transform-style: preserve-3d }
+.planet { width: 180px; height: 180px }
+.orbit { width: 290px; height: 290px; left: -25px; top: -45px; right: auto; bottom: auto; transform-style: preserve-3d; will-change: transform; animation: orbit 5s linear infinite }
+.orbit i { position: absolute; left: 50%; top: 0; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe2b0, #a5662c 60%, #3b1d08); will-change: transform; animation: upright 5s linear infinite }
+@keyframes orbit { from { transform: rotateZ(-12deg) rotateX(78deg) rotateZ(0) } to { transform: rotateZ(-12deg) rotateX(78deg) rotateZ(360deg) } }
+/* Keeps the moon facing the viewer */
+@keyframes upright { from { transform: rotateZ(0) rotateX(-78deg) } to { transform: rotateZ(-360deg) rotateX(-78deg) } }
+
+@media (prefers-reduced-motion: reduce) { .solid, .orbit, .orbit i { animation: none } #tips span { animation-duration: calc(var(--n) * 6s); animation-delay: calc(var(--i) * 6s) } }
+@media (max-height: 420px) { #art { zoom: .6 } #tips { display: none } }

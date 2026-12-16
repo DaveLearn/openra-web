@@ -56,17 +56,25 @@ for game in GAMES:
             z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
         z.writestr(zipfile.ZipInfo('VERSION', (2026, 1, 1, 0, 0, 0)), version + '\n')
 
+# For the loading bar: what the page downloads, apart from scripts. Only one of
+# the language files (icudt) is used.
+common = sum(f.stat().st_size for f in (site / '_framework').iterdir() if f.suffix != '.js' and not (f.name.startswith('icudt') and 'EFIGS' not in f.name))
+sizes = ', '.join(f"{g}: {common + (site / f'openra-{g}.zip').stat().st_size}" for g in GAMES)
+text = (site / 'main.js').read_text()
+assert 'const SIZES = { ra: 1, cnc: 1, d2k: 1 };' in text
+(site / 'main.js').write_text(text.replace('const SIZES = { ra: 1, cnc: 1, d2k: 1 };', f'const SIZES = {{ {sizes} }};'))
+
 # A new build must never run with files a browser kept from the last one
-page = hashlib.sha256(b''.join((site / n).read_bytes() for n in ('main.js', 'net.js', 'page.js', 'audio.js', 'disc.js', 'p2p.js')) + build.encode()).hexdigest()[:8]
+page = hashlib.sha256(b''.join((site / n).read_bytes() for n in ('main.js', 'net.js', 'page.js', 'audio.js', 'disc.js', 'p2p.js', 'loading.js', 'loading.css')) + build.encode()).hexdigest()[:8]
 def stamp(name, *targets):
     s = (site / name).read_text()
     for t in targets:
         s, n = re.subn(re.escape(t) + r"(['\"])", rf'{t}?v={page}\1', s)
         assert n, (name, t)
     (site / name).write_text(s)
-stamp('main.js', './audio.js', './page.js', './net.js', './disc.js', *(f'openra-{g}.zip' for g in GAMES))
+stamp('main.js', './audio.js', './page.js', './net.js', './disc.js', './loading.js', *(f'openra-{g}.zip' for g in GAMES))
 stamp('net.js', './p2p.js')
-stamp('index.html', 'main.js')
+stamp('index.html', 'main.js', 'loading.css')
 
 shutil.copytree(root / 'licenses', site / 'licenses')
 shutil.copy(root / 'web/SOURCE.md', site)

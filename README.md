@@ -65,6 +65,8 @@ hides the frame rate.
 - `web/wwwroot/disc.js`: finds one file in a CD image without reading the rest.
 - `web/wwwroot/p2p.js`: finds the host and connects, trying again until it works. The other
   Netfest games use the same file.
+- `web/wwwroot/loading.js`, `loading.css`: the loading screens. They animate only transform and
+  opacity, which browsers keep going while the engine blocks the page.
 - `pack.py`: puts the site together, and gives each build its own version.
 
 Every player's computer runs the whole battle and must get exactly the same result;

@@ -18,7 +18,6 @@
   .card p { margin: 0 }
   .card ol { margin: 0; text-align: left; padding-left: 1.4em }
   #install.over .card, #music.over .card { border-color: #fd0 }
-  #status { pointer-events: none; white-space: pre-wrap }
   #wrong { color: #f88 }
   input, button { font: inherit; color: #eee; background: #311; border: 1px solid #844; padding: .4em .7em }
   button { background: #722; cursor: pointer }
@@ -31,9 +30,15 @@
   #local { flex-basis: 100%; text-align: center; color: #fb8 }
   #meter { position: fixed; left: 8px; top: 8px; margin: 0; padding: 4px 8px; background: #000a; color: #8f8; font: 12px/1.4 monospace; pointer-events: none }
 </style>
+<link rel="stylesheet" href="loading.css">
 <canvas id="canvas" tabindex="0"></canvas>
 <pre id="meter" hidden></pre>
-<div id="status" class="full">Loading…</div>
+<div id="status" class="full">
+  <div id="art"></div>
+  <p id="say" role="status">Loading…</p>
+  <div id="progress"><div><i></i></div></div>
+  <div id="tips" aria-hidden="true"></div>
+</div>
 <div id="choose" class="full" hidden><div class="card">
   <h1>Which game?</h1>
   <div id="games">
