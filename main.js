@@ -1,42 +1,48 @@
 import { dotnet } from './_framework/dotnet.js';
-import * as audio from './audio.js?v=4a313de7';
-import * as page from './page.js?v=4a313de7';
-import * as net from './net.js?v=4a313de7';
-import * as disc from './disc.js?v=4a313de7';
+import * as audio from './audio.js?v=056ba4d0';
+import * as page from './page.js?v=056ba4d0';
+import * as net from './net.js?v=056ba4d0';
+import * as disc from './disc.js?v=056ba4d0';
+import * as loading from './loading.js?v=056ba4d0';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const joining = params.get('join');
-const status = $('status'), canvas = $('canvas');
-const say = text => { status.textContent = text; status.hidden = !text; if (text && !text.endsWith('%')) console.log(text); };
-// Lets the page draw its message before the engine keeps the thread busy
-const breathe = () => new Promise(r => setTimeout(r, 30));
+const canvas = $('canvas');
+const say = (text, busy) => { loading.say(text, busy); if (text && !text.endsWith('%')) console.log(text); };
 const fetchBytes = async url => {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`${url}: ${r.status}`);
   return new Uint8Array(await r.arrayBuffer());
 };
+const fetchCounted = async url => {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  return loading.counted(r);
+};
+// Bytes to download for each game, filled in by pack.py
+const SIZES = { ra: 67831507, cnc: 77422296, d2k: 72092683 };
 
 // ---- Which game ----
 
 // `zip` is what OpenRA itself downloads for each game, `sha1` its checksum there, `folder` where OpenRA unpacks it.
 const GAMES = {
   ra: {
-    name: 'Red Alert', engine: 'openra-ra.zip?v=4a313de7', folder: 'ra/v2',
+    name: 'Red Alert', engine: 'openra-ra.zip?v=056ba4d0', folder: 'ra/v2',
     zip: 'ra-quickinstall.zip', size: '13.5 MB', sha1: '44241f68e69db9511db82cf83c174737ccda300b',
     mirrors: ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/', 'republic.community/hosted/files/command-and-conquer/openra/'],
     about: 'The game has been free since 2008, and this is the file OpenRA itself installs.',
     disc: 'the Red Alert Allied or Soviet disc', unpack: ' and unpack it: the one you need is the .iso inside',
   },
   cnc: {
-    name: 'Tiberian Dawn', engine: 'openra-cnc.zip?v=4a313de7', folder: 'cnc',
+    name: 'Tiberian Dawn', engine: 'openra-cnc.zip?v=056ba4d0', folder: 'cnc',
     zip: 'cnc-packages.zip', size: '7.9 MB', sha1: '72f337464963fa37d3688eb03e80eefd33669a3d',
     mirrors: ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/', 'republic.community/hosted/files/command-and-conquer/openra/'],
     about: 'The game has been free since 2007, and this is the file OpenRA itself installs.',
     disc: 'the Tiberian Dawn GDI or Nod disc',
   },
   d2k: {
-    name: 'Dune 2000', engine: 'openra-d2k.zip?v=4a313de7', folder: 'd2k',
+    name: 'Dune 2000', engine: 'openra-d2k.zip?v=056ba4d0', folder: 'd2k',
     zip: 'd2k-quickinstall-v3.zip', size: '13.3 MB', sha1: '7bcaa55408a5e6995b43a0d02862c4e8574cf861',
     mirrors: ['openra.0x47.net/', 'openra.ppmsite.com/', 'openra.baxxster.no/openra/d2k-v3/'],
     about: 'This is the file OpenRA itself installs.',
@@ -233,10 +239,13 @@ const speed = window.speed = { frames: 0, work: 0, worst: 0, time: {} };
 try {
   const t0 = performance.now();
   const mark = (name, from) => { speed.time[name] = Math.round(performance.now() - from); };
-  const runtimeReady = dotnet.create();
+  // Its scripts have to be loaded the usual way, and are small
+  const runtimeReady = dotnet.withResourceLoader((type, name, url) => (type === 'dotnetjs' || type === 'manifest' || name.endsWith('.js') ? undefined : fetchCounted(url))).create();
   runtimeReady.catch(() => {});    // reported when it is waited for
   gameId = await chooseGame();
   chosen = GAMES[gameId];
+  loading.theme(gameId);
+  loading.expect(SIZES[gameId]);
   document.title = `OpenRA: ${chosen.name}`;
   for (const e of document.querySelectorAll('.game')) e.textContent = chosen.name;
   for (const e of document.querySelectorAll('.zip')) e.textContent = chosen.zip;
@@ -245,7 +254,8 @@ try {
   $('aboutFiles').textContent = chosen.about;
   say('Loading…');
 
-  const engineFiles = fetchBytes(chosen.engine);
+  const engineFiles = fetchCounted(chosen.engine).then(async r => new Uint8Array(await r.arrayBuffer()));
+  engineFiles.catch(() => {});
   const host = fromHost = joining ? net.connect(joining, options) : null;
   if (joining && !savedSettings) await askName();
   say(joining ? 'Waiting for the host…' : 'Loading…');
@@ -259,8 +269,10 @@ try {
   await runtime.runMain();
   const exports = (await runtime.getAssemblyExports('OpenRA.Web')).OpenRA.Web.Program;
 
+  // How long the rest took last time is the best guess for this time
+  const before = JSON.parse(localStorage.getItem('openra-loading') ?? '{}')[gameId] ?? { unpack: 800, start: 6000 };
   say('Unpacking…');
-  await breathe();
+  await loading.glide(.78, before.unpack);
   let t = performance.now();
   exports.AddEngineFiles(await engineFiles);
   exports.AddGameFiles(content, chosen.folder);
@@ -272,10 +284,11 @@ try {
 
   say(`Starting ${chosen.name}…`);
   page.sizeCanvas();
-  await breathe();
+  await loading.glide(.98, before.start * 1.1);
   t = performance.now();
   exports.Start(gameId, !!chosen.disc, params.getAll('arg'));
   mark('start', t);
+  localStorage.setItem('openra-loading', JSON.stringify({ ...JSON.parse(localStorage.getItem('openra-loading') ?? '{}'), [gameId]: { unpack: speed.time.unpack, start: speed.time.start } }));
   game = window.game = exports;
   sessionStorage.removeItem('openra-retried');
   net.setGame(game);
@@ -320,11 +333,11 @@ try {
     lastStep = a;
     try {
       if (visible && page.sizeCanvas()) game.Resized();
-      if (!game.Frame(visible)) { ended = true; say('The game has ended. Reload to play again.'); return false; }
+      if (!game.Frame(visible)) { ended = true; say('The game has ended. Reload to play again.', false); return false; }
     } catch (e) {
       ended = true;
       console.error(e);
-      say(`The game crashed: ${e?.message ?? e}\nReload to start again.`);
+      say(`The game crashed: ${e?.message ?? e}\nReload to start again.`, false);
       return false;
     }
     const ms = performance.now() - a;
@@ -358,5 +371,5 @@ try {
     sessionStorage.setItem('openra-retried', '1');
     say('Loading was interrupted. Trying again…');
     setTimeout(() => location.reload(), 1000);
-  } else say(`Something went wrong: ${e?.message ?? e}\nReload the page to try again.`);
+  } else say(`Something went wrong: ${e?.message ?? e}\nReload the page to try again.`, false);
 }

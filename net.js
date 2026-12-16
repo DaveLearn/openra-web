@@ -18,7 +18,7 @@
 //
 // p2p.js makes the connections.
 
-import * as p2p from './p2p.js?v=4a313de7';
+import * as p2p from './p2p.js?v=056ba4d0';
 
 const APP = 'DaveLearn/openra-web';
 const STREAM = 1000, FILES = 1001;     // negotiated channel numbers
